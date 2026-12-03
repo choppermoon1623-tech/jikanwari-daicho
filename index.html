@@ -3308,12 +3308,15 @@ ${text}`;
   });
   load();
   // つなぐ用のリンク（#daicho=台帳の URL）から開いたとき：まだその台帳につないでいなければ、URL を入れた「データ」を出す
-  const LINK_URL = (() => {
+  const linkUrl = () => {
     const u = (new URLSearchParams(location.hash.slice(1)).get("daicho") || "").trim();
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return "";
     return DB?.meta?.shared && SYNC.config().url === u ? "" : u;
-  })();
+  };
+  let LINK_URL = linkUrl();
   if (!DB || LINK_URL) document.querySelector('[data-tab="data"]').click();
+  // すでに開いているタブにリンクを貼ったとき（# のあとだけ違うと読み込み直されない）
+  window.addEventListener("hashchange", () => { LINK_URL = linkUrl(); if (LINK_URL) { if (tab === "data") renderData(); else document.querySelector('[data-tab="data"]').click(); } });
   renderAll();
   if (DB?.meta?.shared) SYNC.start();
 })();
