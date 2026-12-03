@@ -171,6 +171,12 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 .help-pop { position: absolute; z-index: 30; top: 120%; left: 0; width: 420px; padding: 8px 10px; background: #fff; border: 1px solid #94a3b8; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); font-size: 12.5px; line-height: 1.6; }
 .wak-inline { display: inline-flex; gap: 6px; align-items: center; padding: 2px 8px; border: 1px solid #e0b84c; border-radius: 6px; background: #fffaf0; }
 
+/* 先生のみの行事（学年部会など。生徒用の印刷には出ない） */
+table.wk th.tev-h { color: #6d28d9; font-size: 11px; white-space: nowrap; }
+table.wk td.tev { color: #6d28d9; height: 22px; background: #faf7ff; }
+table.wk td.tev.evpick:hover { background: #f1eaff; }
+.tev-l { color: #6d28d9; }
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -250,7 +256,6 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 .tp-ann tr.tot td.pct { color: #2c40fc; }
 .tp-ann td.none { background-image: linear-gradient(to top right, transparent calc(50% - .3px), #888 50%, transparent calc(50% + .3px)); }
 .tp-foot { margin-top: 1.5mm; font-size: 8.5pt; text-align: left; }
-.tp-note { margin-top: .8mm; font-size: 6.5pt; text-align: left; color: #333; }
 
 /* 変更のお知らせ */
 .cn-title { text-align: center; font-size: 22pt; height: 12mm; line-height: 12mm; }
@@ -298,6 +303,9 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 .tp-t tr.r-cls td.s3 { font-size: 6.2pt; line-height: 1; }
 .tp-t tr.r-t td span.s { font-size: 5.2pt; letter-spacing: -.03em; }
 .tp-t tr.r-t td.absent:not(.duty):not(.meet) { background: #bfbfbf !important; }
+
+/* 先生のみの行事：先生用・変更のお知らせだけに出る */
+.tev { color: #5b21b6; font-weight: normal; }
 </style>
 </head>
 <body>
@@ -782,6 +790,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     const cur = db.days[date] || { wk: M.mondayOf(date), periods: [1, 1, 1, 1, 1, 1], events: "", holiday: "" };
     const after = Object.assign({}, cur, patch);
     if (after.closed && !Object.keys(after.closed).length) delete after.closed;
+    if (!after.tevents) delete after.tevents;   // 先生のみの行事（学年部会など）。空なら持たない
     return applyBatch(db, Object.assign({ type: "day", changes: [{ key: date, kind: "day", after }] }, opt));
   }
   /** 週の項目（ひとこと欄など）を変える */
@@ -1604,7 +1613,46 @@ ${text}`;
     }));
   }
 
-  const api = { parseChat, mondayFromText, applyWish, saveWish, wishesOf, lacks, buildAiPrompt, parseAiJson, WISH_KINDS: KINDS, findDates, findPeriods };
+  /**
+   * 不在コマ入力アプリの「時間割の希望」（先生が選んで入れたもの）を希望カードにする変更。
+   * 同じ希望はもう一度読んでも増えない（カードの番号を希望の ID から作る）。
+   * 先生が直した希望はカードも直して「未」に戻す。先生が消した希望は、まだ「未」のカードだけ消す。
+   */
+  function fromFuzaiWishes(db, monday, list) {
+    const ds = weekDates(monday), ids = db.masters.classes.map((c) => c.id), changes = [];
+    const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`, dow = (d) => DOWS[ds.indexOf(d)];
+    const same = (a, b) => ["by", "kind", "dates", "periods", "classes", "teachers", "sub", "facility", "text"].every((f) => JSON.stringify(a[f]) === JSON.stringify(b[f]));
+    const seen = new Set();
+    let add = 0, upd = 0, del = 0;
+    const unknown = new Set();
+    for (const x of Array.isArray(list) ? list : []) {
+      const wid = String(x.id || "").replace(/[^\w-]/g, "").slice(0, 20); if (!wid) continue;
+      const id = `w${monday.replace(/-/g, "")}_fz_${wid}`;
+      seen.add(id);
+      const by = F.teacherByName(db, x.by) || "";
+      if (!by && x.by) unknown.add(String(x.by));
+      const dates = (x.days || []).map(Number).map((i) => ds[i]).filter(Boolean);
+      const periods = (x.periods || []).map(Number).filter((p) => p >= 1 && p <= 6);
+      const classes = (x.classes || []).map((c) => NF(c)).filter((c) => ids.includes(c));
+      const teachers = (x.teachers || []).map((t) => F.teacherByName(db, t)).filter(Boolean);
+      const sub = db.masters.subjects.includes(x.sub) ? x.sub : "";
+      const facility = String(x.facility || "").slice(0, 40), note = String(x.text || "").slice(0, 200);
+      // カードの文：日・時限・クラス・教科など（先生が選んだもの）＋ひとこと
+      const parts = [dates.map((d) => `${dow(d)}(${md(d)})`).join("・"), periods.length ? periods.join("・") + "限" : "", classes.join("・"), sub,
+        teachers.length ? "→ " + teachers.map((t) => M.teacherName(db, t)).join("・") : "", facility].filter(Boolean);
+      const text = `[不在アプリ] ${parts.join(" ")}${note ? (parts.length ? "　" : "") + "「" + note + "」" : ""}`;
+      const kind = KINDS.includes(x.kind) && x.kind !== "空けて" ? x.kind : "その他";
+      const card = { id, week: monday, by, text, kind, dates, periods, classes, teachers, sub, label: "", facility, status: "未", from: "fuzai" };
+      const cur = db.wishes?.[id];
+      if (cur && same(cur, card)) continue;
+      if (cur) upd++; else add++;
+      changes.push({ key: id, kind: "wish", after: card });
+    }
+    for (const w of wishesOf(db, monday)) if (w.from === "fuzai" && !seen.has(w.id) && w.status === "未") { changes.push({ key: w.id, kind: "wish", after: null }); del++; }
+    return { changes, add, upd, del, unknown: [...unknown] };
+  }
+
+  const api = { parseChat, mondayFromText, applyWish, saveWish, wishesOf, lacks, buildAiPrompt, parseAiJson, fromFuzaiWishes, WISH_KINDS: KINDS, findDates, findPeriods };
   if (isNode) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -1861,6 +1909,11 @@ ${text}`;
     const w = [...String(t || "")].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0);
     return w <= 2.2 ? "" : w <= 3 ? "s" : w <= 3.8 ? "xs" : "xxs";
   }
+  /** 先生用の行事欄：みんなの行事のあとに「先生のみ」の行事を色を変えて続ける */
+  function evBoth(day) {
+    const a = esc(day?.events || "").replace(/\n/g, "<br>"), b = esc(day?.tevents || "").replace(/\n/g, "<br>");
+    return a + (b ? `${a ? "<br>" : ""}<span class="tev">${b}</span>` : "");
+  }
   function dutyShort(label) {
     const t = String(label || "");
     if (t.includes("別室")) return "別室<br>対応";
@@ -1910,7 +1963,7 @@ ${text}`;
       <table class="tp-t"><colgroup><col class="c0">${dates.map(() => "<col><col><col><col><col><col>").join("")}</colgroup>
       <tr class="r-date"><th>日</th>${dates.map((d) => `<td colspan="6" class="sep">${md(d)}</td>`).join("")}</tr>
       <tr class="r-dow"><th>曜日</th>${dates.map((d) => `<td colspan="6" class="sep">${J.dowOf(d)}</td>`).join("")}</tr>
-      <tr class="r-ev"><th>行事等</th>${dates.map((d) => `<td colspan="6" class="sep">${esc(db.days[d]?.events || "").replace(/\n/g, "<br>")}</td>`).join("")}</tr>
+      <tr class="r-ev"><th>行事等</th>${dates.map((d) => `<td colspan="6" class="sep">${evBoth(db.days[d])}</td>`).join("")}</tr>
       <tr class="r-p"><th>時間</th>${dates.map(() => [1, 2, 3, 4, 5, 6].map((p) => `<td class="${p === 1 ? "sep" : ""}">${p}</td>`).join("")).join("")}</tr>`;
     const classRow = (c) => {
       let r = `<tr class="r-cls"><th>${esc(c.name)}</th>`;
@@ -1978,7 +2031,6 @@ ${text}`;
     };
     h += `<div class="tp-ann-wrap">${annual(normal, "通常学級")}${special.length ? annual(special, "わかば") : ""}</div>`;
     h += `<div class="tp-foot">${esc(w.footer || "")}</div>`;
-    if (db.masters.printNote) h += `<div class="tp-note">${esc(db.masters.printNote)}</div>`;
     return h + `</div>`;
   }
 
@@ -1990,6 +2042,7 @@ ${text}`;
     for (const c of Object.keys(x.closed || {})) if (!(a.closed || {})[c]) parts.push(`${name(c)} 授業再開`);
     if ((a.holiday || "") !== (x.holiday || "")) parts.push(a.holiday ? `休み（${a.holiday}）` : "休みを取り消し");
     if ((a.events || "") !== (x.events || "")) parts.push("行事");
+    if ((a.tevents || "") !== (x.tevents || "")) parts.push("先生の行事");
     return parts.join("・");
   }
 
@@ -2007,7 +2060,7 @@ ${text}`;
     let nChg = 0;
     let h = `<div class="page cn"><div class="cn-title">時間割変更　${md(date)}（${J.dowOf(date)}）</div>
       <div class="cn-sub">${esc(reiwa(db))}　${esc(J.wl(db.weeks[monday]?.label))}　<span class="note">黄色が変わったところ（${base.snap ? "配布版" + (base.snap.pubRev >= 2 ? "（改訂版" + (base.snap.pubRev - 1) + "）" : "") + "から" : "Excel から取り込んだ時間割から"}）</span></div>
-      <table class="cn-t"><tr><th>行事等</th><td colspan="6" class="ev">${esc(day.events || "").replace(/\n/g, "<br>")}</td></tr>
+      <table class="cn-t"><tr><th>行事等</th><td colspan="6" class="ev">${evBoth(day)}</td></tr>
       <tr class="r-p"><th>時間</th>${[1, 2, 3, 4, 5, 6].map((p) => `<td>${p}</td>`).join("")}</tr>`;
     for (const c of db.masters.classes) {
       h += `<tr class="r-cls"><th>${esc(c.name)}</th>`;
@@ -2189,7 +2242,9 @@ ${text}`;
     h += `<div class="wk-wrap"><table class="wk"><thead><tr><th class="rowh">第${DB.weeks[mon]?.no ?? ""}週</th>`;
     for (const d of dates) h += `<th class="dayh sep ${owner ? "dpick" : ""} ${state.selDay === d ? "sel" : ""}" colspan="6" data-day="${d}" title="${owner ? "押すと行事・休み・学級閉鎖を直せます" : ""}">${md(d)}（${J.dowOf(d)}）</th>`;
     h += `</tr><tr><th class="rowh" title="${owner ? "行事の欄を押すと打ち込めます" : ""}">行事${owner ? " ✎" : ""}</th>`;
-    for (const d of dates) h += `<td class="ev sep ${owner ? "evpick" : ""} ${state.selDay === d ? "sel" : ""}" colspan="6" data-day="${d}" title="${owner ? "押すと行事を打ち込めます" : ""}">${esc(DB.days[d]?.events || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 行事</span>' : "")}</td>`;
+    for (const d of dates) h += `<td class="ev sep ${owner ? "evpick" : ""} ${state.selDay === d && state.dayField !== "tev" ? "sel" : ""}" colspan="6" data-day="${d}" data-f="ev" title="${owner ? "押すと行事を打ち込めます" : ""}">${esc(DB.days[d]?.events || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 行事</span>' : "")}</td>`;
+    h += `</tr><tr><th class="rowh tev-h" title="先生用の印刷・変更のお知らせ・閲覧ページだけに出ます。生徒用の印刷には出ません">先生のみ${owner ? " ✎" : ""}</th>`;
+    for (const d of dates) h += `<td class="ev tev sep ${owner ? "evpick" : ""} ${state.selDay === d && state.dayField === "tev" ? "sel" : ""}" colspan="6" data-day="${d}" data-f="tev" title="${owner ? "押すと先生だけの行事（学年部会など）を打ち込めます。生徒用には出ません" : ""}">${esc(DB.days[d]?.tevents || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 先生だけの予定</span>' : "")}</td>`;
     h += `</tr><tr><th class="rowh">時限</th>`;
     for (const d of dates) for (let p = 1; p <= 6; p++) h += `<th class="${p === 1 ? "sep" : ""}">${p}</th>`;
     h += `</tr></thead><tbody>`;
@@ -2253,8 +2308,12 @@ ${text}`;
     $("#wk-sel").onchange = (e) => { state.week = e.target.value; state.sel = []; renderWeek(); };
     sec.querySelectorAll("td.pick").forEach((td) => td.onclick = () => pick(td.dataset.k));
     sec.querySelectorAll("td.tpick").forEach((td) => td.onclick = () => { state.sel = []; state.selDay = null; state.selT = state.selT === td.dataset.t ? null : td.dataset.t; renderWeek(); });
-    sec.querySelectorAll("td.evpick").forEach((td) => td.onclick = () => { if (state.selDay === td.dataset.day) return; state.sel = []; state.selT = null; state.selDay = td.dataset.day; renderWeek(); });
-    sec.querySelectorAll("th.dpick").forEach((th) => th.onclick = () => { state.sel = []; state.selT = null; state.selDay = state.selDay === th.dataset.day ? null : th.dataset.day; renderWeek(); });
+    sec.querySelectorAll("td.evpick").forEach((td) => td.onclick = () => {
+      state.dayField = td.dataset.f || "ev";
+      if (state.selDay === td.dataset.day) { const f = $(state.dayField === "tev" ? "#dy-tev" : "#dy-ev"); if (f) f.focus(); return; }
+      state.sel = []; state.selT = null; state.selDay = td.dataset.day; renderWeek();
+    });
+    sec.querySelectorAll("th.dpick").forEach((th) => th.onclick = () => { state.dayField = "ev"; state.sel = []; state.selT = null; state.selDay = state.selDay === th.dataset.day ? null : th.dataset.day; renderWeek(); });
     bindEditPanel();
     bindWakabaBar(mon);
     if ($("#wk-fuzai")) $("#wk-fuzai").onclick = () => readFuzai(mon);
@@ -2389,10 +2448,14 @@ ${text}`;
     if (info.dayDiffs.length) withDays = confirm(`行事予定と台帳で違うところがあります。\n${info.dayDiffs.map((d) => `${md(d.date)} ${d.field}：${d.before || "（なし）"} → ${d.after}`).join("\n")}\n\n行事・コマ数も行事予定に合わせますか？（キャンセル＝不在だけ読み込む）`);
     else if (!resp.days) toast("行事は返ってきませんでした（不在アプリの更新前）。不在だけ読み込みます");
     const { changes } = J.fromFuzai(DB, mon, resp, { withDays });
+    // 時間割の希望（不在アプリに希望の欄があるときだけ）は、希望タブのカードにする
+    const wi = resp.wishes ? J.fromFuzaiWishes(DB, mon, resp.wishes) : null;
     try {
-      J.applyBatch(DB, { type: "fuzai", changes, by: user(), reason: `不在コマ入力アプリから（${info.label || mon}）` });
-      if (save()) toast(`不在 ${info.n}コマを読み込みました${info.notDone.length ? `（入力完了でない先生：${info.notDone.join("・")}）` : ""}`);
-      if (info.unknown.length) alert(`台帳にいない先生の不在は読みませんでした：${info.unknown.join("・")}`);
+      J.applyBatch(DB, { type: "fuzai", changes: changes.concat(wi ? wi.changes : []), by: user(), reason: `不在コマ入力アプリから（${info.label || mon}）` });
+      const wmsg = wi && (wi.add || wi.upd || wi.del) ? `・希望カード ${[wi.add && `新しく${wi.add}件`, wi.upd && `直した${wi.upd}件`, wi.del && `消した${wi.del}件`].filter(Boolean).join("・")}（希望タブ）` : "";
+      if (save()) toast(`不在 ${info.n}コマを読み込みました${wmsg}${info.notDone.length ? `（入力完了でない先生：${info.notDone.join("・")}）` : ""}`);
+      const unk = [...new Set(info.unknown.concat(wi ? wi.unknown : []))];
+      if (unk.length) alert(`台帳にいない先生の分は、先生が分からないまま読みました（不在は読んでいません）：${unk.join("・")}`);
     } catch (e) { alert(e.message); }
     renderWeek();
   }
@@ -2409,7 +2472,7 @@ ${text}`;
     const list = J.wishesOf(DB, mon);
     const T = DB.masters.teachers, C = DB.masters.classes, days = [0, 1, 2, 3, 4].map((i) => J.addDays(mon, i));
     let h = `<div class="card"><b>Chat の時間割希望を読み取る</b>
-      <ol class="note"><li>Google Chat で「〇月第〇週…時間割希望受け付けます」のスレッドを開き、返信を全部選んでコピー</li><li>下に貼って「読み取る」→ 希望カードになる（週は見出しから決まります）</li><li>カードを確かめて「反映」：空けて→不在、入れて→そのコマに固定、なし・担当→その週の調整</li></ol>
+      <ol class="note"><li>Google Chat で「〇月第〇週…時間割希望受け付けます」のスレッドを開き、返信を全部選んでコピー</li><li>下に貼って「読み取る」→ 希望カードになる（週は見出しから決まります）</li><li>カードを確かめて「反映」：空けて→不在、入れて→そのコマに固定、なし・担当→その週の調整</li><li>不在コマ入力アプリの「時間割の希望」に入った分は、週の表の「不在・行事を読み込む」で一緒にカードになります（[不在アプリ] と付きます）</li></ol>
       <div class="bar"><label>週 <select id="wi-mon">${mons.map((m) => `<option value="${m}" ${m === mon ? "selected" : ""}>${esc(cat[m] ? `第${cat[m].no ?? "?"}週　${J.wl(cat[m].label)}` : weekTitle(m))}</option>`).join("")}</select></label>
       <span class="note">${DB.weeks[mon] ? "" : "この週はまだ台帳にありません（「なし」「担当」の反映には週が要ります）"}</span></div>
       <textarea id="wi-text" rows="6" placeholder="ここに Chat の文章を貼り付け">${esc(state.wishText || "")}</textarea>
@@ -2541,11 +2604,13 @@ ${text}`;
   function dayPanel(date) {
     const day = DB.days[date] || {};
     return `<div class="edit"><div><b>${md(date)}（${J.dowOf(date)}）の行事・休み</b></div>
-      <div class="bar"><label class="grow">行事 <textarea id="dy-ev" rows="2">${esc(day.events || "")}</textarea></label>
+      <div class="bar"><label class="grow">行事（生徒にも出る） <textarea id="dy-ev" rows="2">${esc(day.events || "")}</textarea></label>
+      <label class="grow tev-l">先生のみ（生徒用の印刷には出ない） <textarea id="dy-tev" rows="2" placeholder="例：1年部会　15:30〜">${esc(day.tevents || "")}</textarea></label></div>
+      <div class="bar">
       <label>休みの名前 <input id="dy-hol" size="12" value="${esc(day.holiday || "")}" placeholder="例：文化の日"></label></div>
       <div class="bar"><span>1日まるごと授業が無いクラス</span>${DB.masters.classes.map((c) => `<label>${esc(c.name)} <input class="dy-cl" data-c="${c.id}" size="7" value="${esc(day.closed?.[c.id] || "")}" placeholder="例：学級閉鎖"></label>`).join("")}</div>
       <div class="bar"><button class="btn primary" id="dy-save">保存する</button><button class="btn" id="ed-clear">閉じる</button>
-      <span class="note">行事の欄は <kbd>Enter</kbd> で保存して次の日へ、<kbd>Shift</kbd>＋<kbd>Enter</kbd> で改行。休みの名前（全クラス）や学級閉鎖（クラスごと）を入れると、そのコマは印刷に出ず、<b>時数にも数えません</b>。コマは消えないので、名前を消せば元に戻ります。</span></div></div>`;
+      <span class="note">「先生のみ」は学年部会など、先生用の印刷・変更のお知らせ・閲覧ページだけに出ます。<br>行事の欄は <kbd>Enter</kbd> で保存して次の日へ（同じ欄に入ったまま）、<kbd>Shift</kbd>＋<kbd>Enter</kbd> で改行。休みの名前（全クラス）や学級閉鎖（クラスごと）を入れると、そのコマは印刷に出ず、<b>時数にも数えません</b>。コマは消えないので、名前を消せば元に戻ります。</span></div></div>`;
   }
   /** 先生の欄：授業の先生を代える・表示を2行で書きかえる（わかばの合言葉では、わかばの授業がある時間だけ） */
   function showPanel(tk, g) {
@@ -2624,7 +2689,7 @@ ${text}`;
       const closed = {}; document.querySelectorAll(".dy-cl").forEach((x) => { if (x.value.trim()) closed[x.dataset.c] = x.value.trim(); });
       const date = state.selDay;
       try {
-        const r = J.setDay(DB, date, { events: $("#dy-ev").value.replace(/\r/g, "").trim(), holiday: $("#dy-hol").value.trim(), closed }, { by: user() });
+        const r = J.setDay(DB, date, { events: $("#dy-ev").value.replace(/\r/g, "").trim(), tevents: $("#dy-tev").value.replace(/\r/g, "").trim(), holiday: $("#dy-hol").value.trim(), closed }, { by: user() });
         if (r.batch && save()) { toast(`${md(date)} の行事などを保存しました` + ((n) => n ? `（休み・学級閉鎖の ${n}コマは時数に数えません）` : "")(Object.keys(DB.slots).filter((k) => k.startsWith(date + "|") && DB.slots[k]?.sub && J.offDay(DB, date, J.parseKey(k).cls)).length)); setStatus(); }
       } catch (e) { alert(e.message); return; }
       const ds = J.datesOfWeek(DB, state.week), i = ds.indexOf(date);
@@ -2634,8 +2699,9 @@ ${text}`;
     if ($("#dy-save")) $("#dy-save").onclick = () => saveDay(false);
     const ev = $("#dy-ev");
     if (ev) {
-      ev.focus({ preventScroll: true }); ev.setSelectionRange(ev.value.length, ev.value.length);
-      ev.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveDay(true); } };
+      const first = state.dayField === "tev" ? $("#dy-tev") : ev;
+      first.focus({ preventScroll: true }); first.setSelectionRange(first.value.length, first.value.length);
+      [ev, $("#dy-tev")].forEach((f) => f.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); state.dayField = f.id === "dy-tev" ? "tev" : "ev"; saveDay(true); } });
       ["#dy-hol"].concat([...document.querySelectorAll(".dy-cl")].map((x) => x)).forEach((x) => { const el = typeof x === "string" ? $(x) : x; if (el) el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveDay(false); } }); });
     }
     document.querySelectorAll("[data-tk]").forEach((b) => b.onclick = () => teacherKeys({ key: b.dataset.tk, preventDefault() {} }));
@@ -3344,7 +3410,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 06:21:36";
+  const BUILD = "2026-12-04 08:47:27";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
