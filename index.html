@@ -105,14 +105,9 @@ table.wk tr.tch.gend td, table.wk tr.tch.gend th { border-bottom: 3px solid #333
 /* 段階3：共有・わかば */
 .ng-t { color: var(--ng, #c0392b); }
 table.wk td.fol { color: #475569; background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(100,116,139,.13) 5px 6px); }
-table.wk td.chk { box-shadow: inset 0 0 0 2px #f97316; position: relative; }
-table.wk td.chk::after { content: "!"; position: absolute; top: 0; right: 2px; font-size: 10px; font-weight: bold; color: #f97316; }
 .legend i.lg-fol { background: repeating-linear-gradient(135deg, #fff 0 4px, #cbd5e1 4px 5px); }
-.legend i.lg-chk { box-shadow: inset 0 0 0 2px #f97316; }
-.wak-bar.has-chk { border-left: 4px solid #f97316; }
 .wak-st { padding: 1px 8px; border-radius: 10px; background: #e2e8f0; font-size: 13px; }
 .wak-asked { background: #fef3c7; } .wak-done { background: #dcfce7; }
-.chk-list li { margin: 3px 0; }
 
 /* 段階4：不在・固定・希望 */
 table.wk tr.tch td.shown { background-image: linear-gradient(225deg, #e67e22 7px, transparent 7px); }
@@ -166,6 +161,16 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 /* 新しい版の知らせ */
 .newver { position: sticky; top: 0; z-index: 50; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 6px 12px; background: #fff4d6; border-bottom: 2px solid #e0b84c; font-weight: bold; }
 
+/* 週の表の上を詰める */
+.wak-bar .keyfold { margin-top: 2px; } .wak-bar .keyfold summary { cursor: pointer; }
+#status { line-height: 1.35; }
+
+.help { position: relative; display: inline-block; }
+.help > summary { list-style: none; padding: 1px 8px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; color: #475569; cursor: pointer; background: #f8fafc; }
+.help > summary::-webkit-details-marker { display: none; }
+.help-pop { position: absolute; z-index: 30; top: 120%; left: 0; width: 420px; padding: 8px 10px; background: #fff; border: 1px solid #94a3b8; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); font-size: 12.5px; line-height: 1.6; }
+.wak-inline { display: inline-flex; gap: 6px; align-items: center; padding: 2px 8px; border: 1px solid #e0b84c; border-radius: 6px; background: #fffaf0; }
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -217,11 +222,11 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 .tp-t tr.r-p td { height: 3.5mm; font-size: 6pt; }
 .tp-t tr.r-cls td { height: 7.2mm; font-size: 8pt; line-height: 1.05; }
 .tp-t tr.r-gap td, .tp-t tr.r-gap th { height: 1.2mm; border-left: none; border-right: none; background: #fff; }
-.tp-t tr.r-t td { height: 7.6mm; font-size: 6pt; line-height: 1.15; }
+.tp-t tr.r-t td { height: 8mm; font-size: 6pt; line-height: 1.15; }
 .tp-t tr.r-t td b { font-size: 7.5pt; font-weight: normal; white-space: nowrap; }
-.tp-t tr.r-t td b.s { font-size: 5.6pt; letter-spacing: -.02em; }
-.tp-t tr.r-t td b.xs { font-size: 4.6pt; letter-spacing: -.04em; }
-.tp-t tr.r-t td b.xxs { font-size: 3.8pt; letter-spacing: -.06em; }
+.tp-t tr.r-t td b.s { font-size: 6.5pt; letter-spacing: -.1em; }
+.tp-t tr.r-t td b.xs { font-size: 5.4pt; letter-spacing: -.08em; }
+.tp-t tr.r-t td b.xxs { font-size: 4.6pt; letter-spacing: -.08em; }
 .tp-t td.duty { background: #7dd3fc; }
 .tp-t td.meet { background: #86efac; }
 .tp-t td.other { background: #fde68a; }
@@ -232,16 +237,16 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 .tp-sum td { height: 3.8mm; }
 .tp-sum th.lab { width: 7mm; }
 .tp-ann-wrap { display: flex; gap: 2mm; margin-top: 1.5mm; align-items: flex-start; }
-.tp-ann { font-size: 6.5pt; }
-.tp-ann th { font-weight: normal; background: #f2f2f2; height: 3.2mm; }
-.tp-ann th.cap { width: 9mm; font-size: 6pt; }
-.tp-ann td { height: 3.2mm; }
-.tp-ann td.pct { font-size: 5.5pt; color: #e00; }
+.tp-ann { font-size: 7pt; }
+.tp-ann th { font-weight: normal; background: #f2f2f2; height: 3.6mm; }
+.tp-ann th.cap { width: 9mm; font-size: 7pt; }
+.tp-ann td { height: 3.6mm; }
+.tp-ann td.pct { font-size: 7pt; color: #e00; }
 .tp-ann th { background: #d9d9d9; }
 .tp-ann th.cn { font-weight: bold; font-size: 7.5pt; }
-.tp-ann tr:nth-child(2) th { font-size: 4.8pt; }
+.tp-ann tr:nth-child(2) th { font-size: 7pt; }
 .tp-ann td { font-weight: bold; }
-.tp-ann tr.sub th, .tp-ann tr.sub td { font-size: 5.5pt; height: 2.6mm; background: #fff; font-weight: normal; }
+.tp-ann tr.sub th, .tp-ann tr.sub td { font-size: 7pt; height: 3.4mm; background: #fff; font-weight: normal; }
 .tp-ann tr.tot td.pct { color: #2c40fc; }
 .tp-ann td.none { background-image: linear-gradient(to top right, transparent calc(50% - .3px), #888 50%, transparent calc(50% + .3px)); }
 .tp-foot { margin-top: 1.5mm; font-size: 8.5pt; text-align: left; }
@@ -261,6 +266,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 .cn-t td.duty { background: #bae6fd; } .cn-t td.meet { background: #bbf7d0; }
 .cn-t td.chg.duty, .cn-t td.chg.meet { background: #fff176; }
 .cn-t td.closed { background: #e5e7eb; }
+.cn-t td.closed.chg { background: #fff176; }
 .cn-why { margin-top: 4mm; font-size: 10pt; text-align: left; }
 .cn-why ul { margin: 1mm 0 0; padding-left: 6mm; }
 
@@ -429,7 +435,13 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     if (sp.length > 1) { const sub = subjectOf(sp[sp.length - 1], subs); if (sub) return { sub, label: sp.slice(0, -1).join(" ") }; }
     return curSub ? { sub: curSub, label: t } : { label: t, needSub: true };
   }
-  const api = { SUB_ALIAS, subjectOf, parseSlotInput, DOW, COUNT_SUBS, SPECIAL_SUBS, slotKey, parseKey, toDate, fmt, addDays, dowOf, mondayOf, monthEnd, today,
+  /** その日そのクラスに授業が無いか（休みの名前がある日・学級閉鎖）。cls を省くと休みの日だけ */
+  function offDay(db, date, cls) {
+    const d = db.days && db.days[date];
+    return !!(d && (d.holiday || (cls && d.closed && d.closed[cls])));
+  }
+
+  const api = { offDay,  SUB_ALIAS, subjectOf, parseSlotInput, DOW, COUNT_SUBS, SPECIAL_SUBS, slotKey, parseKey, toDate, fmt, addDays, dowOf, mondayOf, monthEnd, today,
     datesOfWeek, weekList, classIds, classById, teacherName, assignOf, emptyDB, validateDB, teacherLook, TEACHER_COLORS, classLook, CLASS_COLORS, wl };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
@@ -448,6 +460,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
       if (k.slice(i1 + 1, i2) !== cls) continue;
       const date = k.slice(0, i1);
       if (date < from || date > to) continue;
+      if (M.offDay(db, date, cls)) continue;   // 休み・学級閉鎖の日は授業なし
       const sub = db.slots[k].sub;
       if (sub) c[sub] = (c[sub] || 0) + 1;
     }
@@ -511,7 +524,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
   function teachersOf(db, date, cls, p) {
     const s = db.slots[M.slotKey(date, cls, p)];
     if (!s || !s.sub) return [];
-    return s.tch ? s.tch.slice() : M.assignOf(db, cls, s.sub, date);
+    return Array.isArray(s.tch) ? s.tch.slice() : M.assignOf(db, cls, s.sub, date);   // 形がおかしいときは担当表に戻す
   }
 
   /**
@@ -528,6 +541,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
         for (const c of db.masters.classes) {
           const s = db.slots[M.slotKey(date, c.id, p)];
           if (!s || !s.sub || s.sub === "行事") continue;
+          if (M.offDay(db, date, c.id)) continue;   // 休み・学級閉鎖は授業なし
           for (const tid of teachersOf(db, date, c.id, p)) {
             const g = (grid[tid] = grid[tid] || {});
             const cell = (g[`${date}|${p}`] = g[`${date}|${p}`] || { classes: [], subs: [], shows: [] });
@@ -576,7 +590,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
   function planBesshitsu(db, monday, opt = {}) {
     const grid = teacherGrid(db, monday);
     const pool = db.masters.teachers.filter((t) => t.active !== false && (opt.pool ? opt.pool.includes(t.id) : +t.group >= 1 && +t.group <= 3));
-    const dates = M.datesOfWeek(db, monday).filter((d) => !db.days[d]?.holiday);
+    const dates = M.datesOfWeek(db, monday).filter((d) => !M.offDay(db, d));
     const normal = db.masters.classes.filter((c) => c.kind === "通常");
     const free = (tid, d, p) => { const c = grid[tid]?.[`${d}|${p}`]; return !c || (!c.classes.length && !c.duty && !c.absent); };
     const count = {}, day = {}, nFree = {};
@@ -585,7 +599,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     for (const d of dates) for (let p = 1; p <= 6; p++) {
       if (db.days[d] && db.days[d].periods && !db.days[d].periods[p - 1]) continue;
       // 授業のある時間だけ（全部空・行事なら要らない）
-      if (!normal.some((c) => { const s = db.slots[M.slotKey(d, c.id, p)]; return s && s.sub && s.sub !== "行事" && !db.days[d]?.closed?.[c.id]; })) continue;
+      if (!normal.some((c) => { const s = db.slots[M.slotKey(d, c.id, p)]; return s && s.sub && s.sub !== "行事" && !M.offDay(db, d, c.id); })) continue;
       const has = db.masters.teachers.find((t) => grid[t.id]?.[`${d}|${p}`]?.duty?.kind === "別室");
       if (has) { if (count[has.id] !== undefined) { count[has.id]++; day[has.id + d] = (day[has.id + d] || 0) + 1; } continue; }
       const cand = pool.filter((t) => free(t.id, d, p)).map((t) => t.id);
@@ -635,9 +649,9 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
    * changes: [{ key, after }]  after=null はコマを空にする。 kind: "slot"（既定）| "duty"
    * 返り値: { batch, entries }。理由が要るのに無いときは Error。
    */
-  function applyBatch(db, { type, changes, reason, by, ref, noFollow }) {
+  function applyBatch(db, { type, changes, reason, by, ref }) {
     reason = (reason || "").trim();
-    // わかばは通常級を変えても自動では変えない（本人の決定 2026-12-03）。確認待ちに出るだけ
+    // わかばは通常級を変えても自動では変えない（本人の決定 2026-12-03）。わかばの先生が直接打ち込む
     const real = changes.filter((c) => !same(store(db, c.kind)[c.key], c.after));
     if (!real.length) return { batch: null, entries: [] };
     if (!reason && real.some((c) => (c.kind || "slot") === "slot" && needsReason(db, c.key))) {
@@ -666,7 +680,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     if (kind === "week") return db.weeks;
     if (kind === "snap") return (db.snaps = db.snaps || {});
     if (kind === "rc") return (db.reportCopies = db.reportCopies || {});
-    if (kind === "ack") return (db.acks = db.acks || {});
+    if (kind === "ack") return (db.acks = db.acks || {});   // 使わなくなった「確かめた印」。古い台帳と履歴を読むためだけに残す
     if (kind === "abs") return (db.absences = db.absences || {});
     if (kind === "wish") return (db.wishes = db.wishes || {});
     if (kind === "masters") return db;   // 設定は1つだけ（鍵 "masters"）
@@ -683,22 +697,6 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     if (cur && cur.tch && cur.sub && cur.sub === v.sub) v.tch = cur.tch.slice();   // わかばの先生を手で変えたコマ
     return v;
   }
-  /** 通常級のコマが変わるとき、なぞっているわかばのコマもいっしょに変える */
-  function withFollow(db, changes) {
-    const keys = new Set(changes.map((c) => (c.kind || "slot") + "|" + c.key));
-    const extra = [];
-    for (const c of changes) {
-      if ((c.kind || "slot") !== "slot") continue;
-      const { date, cls, p } = M.parseKey(c.key);
-      for (const w of specialsOf(db, cls)) {
-        const wk = M.slotKey(date, w, p);
-        if (keys.has("slot|" + wk) || !db.slots[wk]?.follow) continue;
-        extra.push({ key: wk, after: followValue(c.after, db.slots[wk]), auto: true }); keys.add("slot|" + wk);
-      }
-    }
-    return extra.length ? changes.concat(extra) : changes;
-  }
-
   /** 1コマを変える。教科が変わったら担当の上書き(tch)は外す（担当表から決め直す） */
   function setSlot(db, key, { sub, label }, opt) {
     const cur = db.slots[key] || null;
@@ -716,6 +714,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
   function swapSlots(db, keyA, keyB, opt) {
     const a = clone(db.slots[keyA]), b = clone(db.slots[keyB]);
     if (a) delete a.follow; if (b) delete b.follow;
+    if (M.parseKey(keyA).cls !== M.parseKey(keyB).cls) { if (a) delete a.tch; if (b) delete b.tch; }   // 先生の上書きはクラスをまたいで持ち込まない
     return applyBatch(db, Object.assign({ type: "swap", changes: [{ key: keyA, after: b }, { key: keyB, after: a }] }, opt));
   }
 
@@ -818,14 +817,15 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     for (const [k, v] of Object.entries(db.wishes || {})) if (v && v.week === monday) changes.push({ key: k, kind: "wish", after: null });
     for (const d of dates) if (db.days[d]) changes.push({ key: d, kind: "day", after: { wk: monday, periods: [1, 1, 1, 1, 1, 1], events: "", holiday: "" } });
     changes.push({ key: monday, kind: "week", after: Object.assign({}, w, { wakaba: "none" }) });
-    return applyBatch(db, Object.assign({ type: "reset", reason: opt.reason || "この週をまっさらにする", changes, noFollow: true }, opt));
+    return applyBatch(db, Object.assign({ type: "reset", reason: opt.reason || "この週をまっさらにする", changes }, opt));
   }
 
   /** 配布した版として控える（先生用を配ったとき）。版の番号を返す */
   function publishWeek(db, monday, opt = {}) {
     const dates = M.datesOfWeek(db, monday);
     const inWeek = (k) => dates.includes(k.slice(0, 10));
-    const snap = { week: monday, at: now(), by: opt.by || "", slots: {}, duties: {} };
+    const snap = { week: monday, at: now(), by: opt.by || "", slots: {}, duties: {}, days: {} };
+    for (const d of dates) if (db.days[d]) snap.days[d] = clone(db.days[d]);
     for (const k in db.slots) if (inWeek(k)) snap.slots[k] = clone(db.slots[k]);
     for (const k in db.duties || {}) if (inWeek(k)) snap.duties[k] = clone(db.duties[k]);
     const w = db.weeks[monday];
@@ -863,7 +863,14 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     for (const k in db.duties || {}) if (k.startsWith(date) && !(k in duties) && !seenD.has(k)) duties[k] = db.duties[k];
     for (const k of seen) if (!(k in slots)) slots[k] = null;
     for (const k of seenD) if (!(k in duties)) duties[k] = null;
-    return { slots, duties, snap: snap || null };
+    // 日の情報（行事・休み・学級閉鎖）：配布版の控えにあればそれ、無ければ元の時点より後の最初の変更の前
+    let day;
+    if (snap && snap.days) day = snap.days[date] || null;
+    else {
+      const de = (db.log || []).find((e) => e.kind === "day" && e.key === date && e.type !== "import" && !(snap && e.at <= cut));
+      day = de ? de.before || null : db.days[date] || null;
+    }
+    return { slots, duties, day, snap: snap || null };
   }
 
   function undoneMap(db) { const m = {}; for (const e of db.log || []) if (e.type === "undo" && e.ref) m[e.ref] = e.batch; return m; }
@@ -901,6 +908,19 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     if (Array.isArray(db.snapshots)) { db.snaps = db.snaps || {}; for (const s of db.snapshots) db.snaps[`${s.week}|${s.pubRev}`] = s; delete db.snapshots; }
     for (const e of db.log || []) delete e.undone;
     return db;
+  }
+  /** サーバーの返事が「戻すべき」ものか（競合・権限・台帳の作り直し）。それ以外の失敗は送信待ちのまま送り直す */
+  function mustRevert(r) { return !!(r && (r.conflict || r.denied || r.reload)); }
+  /** 戻す変更：作り直し(all)なら全部。それ以外は受け付けられなかった変更と、同じところを後から触った変更（古い順） */
+  function rejectedBatches(pending, batchId, all) {
+    if (all) return pending.slice();
+    const keys = new Set(), at = pending.findIndex((x) => x.batch === batchId), out = [];
+    if (at < 0) return out;
+    for (const x of pending.slice(at)) {
+      const ks = x.entries.map((e) => (e.kind || "slot") + "|" + e.key);
+      if (x.batch === batchId || ks.some((k) => keys.has(k))) { out.push(x); ks.forEach((k) => keys.add(k)); }
+    }
+    return out;
   }
   /** まだサーバーに送っていない変更（batch ごと、古い順） */
   function pendingBatches(db) {
@@ -941,7 +961,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     return n;
   }
 
-  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, confirmPushed, revertLocal, applyRemote, followValue, withFollow, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, baselineOf, undoBatch, batches, changedKeys, needsReason };
+  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, baselineOf, undoBatch, batches, changedKeys, needsReason };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -1154,7 +1174,7 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 /* ===== core/wakaba.js ===== */
-/* core/wakaba.js — わかば（特支）と通常級のつながり。なぞる／確認待ちの印／依頼と完了 */
+/* core/wakaba.js — わかば（特支）：交流先と同じ教科を写す（O キー）・入力の依頼と完了・わかばの合言葉で書ける範囲 */
 (function (root) {
   const M = (typeof module !== "undefined" && module.exports) ? require("./model.js") : root.JK;
   const O = (typeof module !== "undefined" && module.exports) ? require("./ops.js") : root.JK;
@@ -1174,51 +1194,6 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     return O.applyBatch(db, Object.assign({ type: "follow", changes: [{ key, after: v.sub ? v : null }] }, opt));
   }
 
-  /** 週のわかばのうち、交流先と同じ教科のコマを「なぞる」にする（新しい週の最初に1回） */
-  function followWeek(db, monday, opt = {}) {
-    const changes = [];
-    for (const d of M.datesOfWeek(db, monday)) for (const c of specials(db)) for (let p = 1; p <= 6; p++) {
-      const k = M.slotKey(d, c.id, p), s = db.slots[k], b = db.slots[M.slotKey(d, c.base, p)];
-      if (s?.follow) continue;
-      if (s && b && s.sub === b.sub && (s.label || "") === (b.label || "")) changes.push({ key: k, after: O.followValue(b, s) });
-    }
-    return O.applyBatch(db, Object.assign({ type: "follow", reason: "交流先と同じコマをなぞる設定にする", noFollow: true, changes }, opt));
-  }
-
-  /** 鍵ごとの最後の変更（番号の大きいもの） */
-  function lastChanges(db) {
-    const last = {};
-    for (const e of db.log || []) if ((e.kind || "slot") === "slot" && (!last[e.key] || (e.rev || 0) >= (last[e.key].rev || 0))) last[e.key] = e;
-    return last;
-  }
-
-  /**
-   * 確認待ち：なぞっていないわかばのコマで、交流先のコマが「わかばを最後に直した／確かめた」後に変わったもの。
-   * 返り値: [{ key, baseKey, base, was, mine }]
-   */
-  function weekChecks(db, monday) {
-    const last = lastChanges(db), out = [];
-    for (const d of M.datesOfWeek(db, monday)) for (const c of specials(db)) for (let p = 1; p <= 6; p++) {
-      const k = M.slotKey(d, c.id, p), s = db.slots[k];
-      const bk = M.slotKey(d, c.base, p), lb = last[bk];
-      if (!lb || lb.type === "import") continue;
-      const seen = Math.max(last[k]?.rev || 0, db.acks?.[k] || 0);
-      if ((lb.rev || 0) > seen) out.push({ key: k, baseKey: bk, base: db.slots[bk] || null, was: lb.before || null, mine: s || null });
-    }
-    return out;
-  }
-  /** 「このまま」：確かめた印を付ける */
-  function ack(db, key, opt = {}) {
-    const lb = lastChanges(db)[baseKey(db, key)];
-    return O.applyBatch(db, Object.assign({ type: "ack", changes: [{ key, kind: "ack", after: lb ? lb.rev : 0 }] }, opt));
-  }
-
-  /** 通常級の変更で一緒に変わった（なぞっている）コマ。新しい順 */
-  function autoChanges(db, monday) {
-    const dates = new Set(M.datesOfWeek(db, monday));
-    return (db.log || []).filter((e) => e.auto && dates.has(e.key.slice(0, 10))).slice().reverse();
-  }
-
   /** わかばの状態：none（まだ）→ asked（お願い中）→ done（入力完了） */
   function setWakabaStatus(db, monday, status, opt = {}) {
     const w = db.weeks[monday]; if (!w) throw new Error("その週はまだありません");
@@ -1233,16 +1208,23 @@ table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     if (role === "owner") return true;
     if (role !== "wakaba") return false;
     const kind = entry.kind || "slot";
-    if (kind === "ack") return true;
     if (kind === "slot") return O.isSpecial(db, M.parseKey(entry.key).cls);
-    if (kind === "week") {
+    if (kind === "duty") {   // 表示の書きかえだけ（予定などは変えない）。わかばの授業がある時間だけ
+      const [date, p] = String(entry.key).split("|");
+      if (!specials(db).some((c) => db.slots[M.slotKey(date, c.id, +p)]?.sub)) return false;
       const a = entry.before || {}, b = entry.after || {};
+      const noDuty = !a.label && !b.label;   // 予定の無い欄に表示だけ置くときは kind（「表示」）も付く
+      return Object.keys(Object.assign({}, a, b)).every((f) => f === "show" || ((f === "kind" || f === "label") && noDuty) || O.same(a[f], b[f]));
+    }
+    if (kind === "week") {   // わかばの入力の状態だけ。新しい週は作れない
+      if (!entry.before || !entry.after) return false;
+      const a = entry.before, b = entry.after;
       return Object.keys(Object.assign({}, a, b)).every((f) => ["wakaba", "wakabaAt", "wakabaBy"].includes(f) || O.same(a[f], b[f]));
     }
     return false;
   }
 
-  const api = { baseKey, setFollow, followWeek, weekChecks, ack, autoChanges, setWakabaStatus, canWrite };
+  const api = { baseKey, setFollow, setWakabaStatus, canWrite };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -1735,10 +1717,11 @@ ${text}`;
   function create({ getDB, setDB, save, onChange, onStatus, onReject }) {
     let cfg = {}; try { cfg = JSON.parse(localStorage.getItem(LS_SYNC) || "{}") || {}; } catch (e) { cfg = {}; }
     let busy = false, again = false, timer = null, kickT = null;
-    let st = { state: cfg.url ? "wait" : "off", at: null, msg: "" };
+    let st = { state: cfg.badKey ? "badkey" : cfg.url ? "wait" : "off", at: null, msg: "" };
     const persist = () => localStorage.setItem(LS_SYNC, JSON.stringify(cfg));
     const setSt = (state, msg = "") => { st = { state, at: new Date(), msg }; onStatus && onStatus(st); };
-    const active = () => !!(cfg.url && cfg.key && getDB()?.meta?.shared);
+    // 合言葉が違うと言われたら、入れ直すまで確かめに行かない（サーバーにまちがいを積み上げない）
+    const active = () => !!(cfg.url && cfg.key && !cfg.badKey && getDB()?.meta?.shared);
 
     async function call(body, url = cfg.url, key = cfg.key) {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
@@ -1760,7 +1743,7 @@ ${text}`;
 
     /** 送る → 受け取る。重なって呼ばれたら終わってからもう一度 */
     async function tick() {
-      if (!active()) return;
+      if (!active()) { if (cfg.badKey && st.state !== "badkey") setSt("badkey"); return; }
       if (busy) { again = true; return; }
       busy = true; setSt("busy");
       try {
@@ -1768,32 +1751,44 @@ ${text}`;
         for (const b of J.pendingBatches(db)) {
           const r = await call({ api: "push", epoch: db.meta.epoch, batch: b });
           if (r.ok) { J.confirmPushed(db, b.batch, r.revs); continue; }
-          if (r.badKey) throw new Error("合言葉が違います");
-          // 送れない：この端末だけの変更を新しいほうから戻す（後の変更は前の変更の上に積んであるため）
-          const all = J.pendingBatches(db);
-          for (const x of all.slice().reverse()) J.revertLocal(db, x.batch);
+          if (r.badKey) { cfg.badKey = true; persist(); throw new Error("合言葉が違います。「データ」で合言葉を入れ直してください"); }
+          // サーバーの一時的な失敗（混み合い・スプレッドシートのエラー）は、送信待ちのまま次に送り直す
+          if (!J.mustRevert(r)) throw new Error(r.error || "送れませんでした（あとで送り直します）");
+          // 受け付けられない変更だけを戻す（新しいほうから）
+          const drop = J.rejectedBatches(J.pendingBatches(db), b.batch, !!r.reload);
+          for (const x of drop.slice().reverse()) J.revertLocal(db, x.batch);
           save();
-          onReject && onReject(r, all);
+          onReject && onReject(r, drop);
           if (r.reload) db.meta.syncRev = 0;
           break;
         }
         if (J.pendingBatches(db).length) { again = true; save(); return; }   // 送っている間に増えた
         const r = await call({ api: "pull", since: db.meta.syncRev || 0, epoch: db.meta.epoch });
+        if (r.badKey) { cfg.badKey = true; persist(); throw new Error("合言葉が違います。「データ」で合言葉を入れ直してください"); }
         if (!r.ok) throw new Error(r.error || "読み込めませんでした");
         cfg.role = r.role; persist();
+        st.badKeyToday = r.badKeyToday || 0;
         let n;
         if (r.full) { setDB(fromFull(r)); n = -1; }
         else { n = J.applyRemote(db, r.entries); db.meta.syncRev = r.rev; }
         save();
-        setSt("ok");
+        setSt("ok"); st.badKeyToday = r.badKeyToday || 0;
         if (n) onChange && onChange(n);
-      } catch (e) { setSt("offline", e.message); }
+      } catch (e) { setSt(cfg.badKey ? "badkey" : "offline", e.message); }
       finally { busy = false; if (again) { again = false; setTimeout(tick, 50); } }
     }
 
     return {
       role: () => cfg.role || null,
-      config: () => ({ url: cfg.url || "", hasKey: !!cfg.key, role: cfg.role || null }),
+      config: () => ({ url: cfg.url || "", hasKey: !!cfg.key, role: cfg.role || null, badKey: !!cfg.badKey }),
+      /** 合言葉だけ入れ直す（この端末の台帳と送信待ちはそのまま。役割が変わるときは断る） */
+      async rekey(key) {
+        const r = await call({ api: "whoami" }, cfg.url, key);
+        if (!r.ok) throw new Error(r.error || "合言葉が違います");
+        if (cfg.role && r.role !== cfg.role) throw new Error("前と役割が違う合言葉です。いったん「切る」でつなぎ直してください");
+        cfg.key = key; delete cfg.badKey; persist(); setSt("wait");
+        return tick();
+      },
       status: () => st,
       active,
       /** 接続先を確かめる（保存はまだしない） */
@@ -1802,7 +1797,7 @@ ${text}`;
       async connect(url, key) {
         const r = await call({ api: "pull", since: 0 }, url, key);
         if (!r.ok) throw new Error(r.error);
-        cfg = { url, key, role: r.role }; persist();
+        cfg = { url, key, role: r.role }; persist();   // 合言葉を入れ直したので、止めていたのを解く
         setDB(fromFull(r)); save(); setSt("ok");
         return r;
       },
@@ -1851,14 +1846,14 @@ ${text}`;
   const md = (d) => { const x = J.toDate(d); return `${x.getMonth() + 1}月${x.getDate()}日`; };
   const z2 = (n) => String(n).replace(/[0-9]/g, (c) => "０１２３４５６７８９"[c]);
   const reiwa = (db) => `令和${z2(db.meta.year - 2018)}年度`;
-  const shown = (s) => (s ? s.label || s.sub : "");
+  const shown = (s) => (s ? String(s.label || s.sub || "") : "");
   const tate = (t) => esc(t).split("").join("<br>");           // 2文字の教科を縦に
   const printName = (db, c) => c.print || c.name;
   const revText = (w) => (w && w.pubRev >= 2 ? `（改訂版${"①②③④⑤⑥⑦⑧⑨"[w.pubRev - 2] || w.pubRev - 1}）` : "");
   function shortCls(db, ids) {
     const norm = ids.filter((id) => !id.startsWith("わ")), wak = ids.filter((id) => id.startsWith("わ"));
     const parts = norm.map((id) => J.classById(db, id)?.name || id);
-    if (wak.length) parts.push(wak.length > 1 ? "わ" : J.classById(db, wak[0])?.name || wak[0]);
+    if (wak.length) parts.push(wak.length > 1 || norm.length ? "わ" : J.classById(db, wak[0])?.name || wak[0]);
     return parts.join("");
   }
   /** 先生用の1マス（全角3字ほど）に収まるよう、字数で文字を小さくする（半角は半分で数える） */
@@ -1897,7 +1892,7 @@ ${text}`;
           h += `<td class="sub ${t.length > 2 ? "long" : ""}">${esc(t)}</td>`;
         }
         h += `</tr><tr class="memo-r">`;
-        for (const d of dates) { const day = db.days[d] || {}; if (!day.holiday && !day.closed?.[id]) h += `<td></td>`; }
+        for (const d of dates) if (!J.offDay(db, d, id)) h += `<td></td>`;
         h += `</tr>`;
       }
       h += `</table></div>`;
@@ -1965,7 +1960,7 @@ ${text}`;
       const col = (c) => { const v = J.classLook(db, db.masters.classes.indexOf(c)).color; return v.toLowerCase() === "#dbdbdb" ? "#d7e4bd" : v; };
       const bg = (c) => `style="background:${col(c)}"`;
       let t = `<table class="tp-ann"><tr><th class="cap">${esc(title)}</th>${list.map((c) => `<th colspan="3" class="cn" ${bg(c)}>${esc(c.name)}</th>`).join("")}</tr>
-        <tr><th></th>${list.map((c) => `<th ${bg(c)}>年間時数</th><th ${bg(c)}>実施時数</th><th ${bg(c)}>実施割合</th>`).join("")}</tr>`;
+        <tr><th></th>${list.map((c) => `<th ${bg(c)}>年間</th><th ${bg(c)}>実施</th><th ${bg(c)}>割合</th>`).join("")}</tr>`;
       const cum = Object.fromEntries(list.map((c) => [c.id, J.cumulative(db, c.id, last)]));
       for (const s of sl.concat(["計"])) {
         const sub = s === "技術" || s === "家庭", tot = s === "計";
@@ -1975,7 +1970,7 @@ ${text}`;
           const st = s === "計" ? Object.entries(std).filter(([k]) => !["技術", "家庭", "計"].includes(k)).reduce((a, [, v]) => a + (+v || 0), 0) : std[s];
           const done = s === "計" ? cum[c.id]["総時数"] : (cum[c.id][s] || 0);
           const b1 = sub ? "" : bg(c), b2 = tot ? bg(c) : "";
-          t += st ? `<td ${b1}>${st}</td><td ${b2}>${done}</td><td class="pct" ${b2}>${(done / st * 100).toFixed(1)}%</td>` : `<td class="none" ${b1}></td><td class="none"></td><td class="none"></td>`;
+          t += st ? `<td ${b1}>${st}</td><td ${b2}>${done}</td><td class="pct" ${b2}>${((r) => (r >= 100 ? r.toFixed(0) : r.toFixed(1)))(done / st * 100)}%</td>` : `<td class="none" ${b1}></td><td class="none"></td><td class="none"></td>`;
         }
         t += "</tr>";
       }
@@ -1987,11 +1982,23 @@ ${text}`;
     return h + `</div>`;
   }
 
+  /** 日の情報の変わり方を短く（1A 学級閉鎖・休み（○○）・行事） */
+  function dayChange(db, x, a) {
+    x = x || {}; a = a || {};
+    const name = (c) => J.classById(db, c)?.name || c, parts = [];
+    for (const [c, r] of Object.entries(a.closed || {})) if (!(x.closed || {})[c]) parts.push(`${name(c)} ${r}`);
+    for (const c of Object.keys(x.closed || {})) if (!(a.closed || {})[c]) parts.push(`${name(c)} 授業再開`);
+    if ((a.holiday || "") !== (x.holiday || "")) parts.push(a.holiday ? `休み（${a.holiday}）` : "休みを取り消し");
+    if ((a.events || "") !== (x.events || "")) parts.push("行事");
+    return parts.join("・");
+  }
+
   /* ---------- 変更のお知らせ（1日分） ---------- */
   function changeNotice(db, date) {
     const monday = db.days[date]?.wk || J.mondayOf(date);
     const base = J.baselineOf(db, date);
-    const dbBase = Object.assign({}, db, { slots: Object.assign({}, db.slots), duties: Object.assign({}, db.duties || {}) });
+    const dbBase = Object.assign({}, db, { slots: Object.assign({}, db.slots), duties: Object.assign({}, db.duties || {}), days: Object.assign({}, db.days) });
+    if (base.day) dbBase.days[date] = base.day; else delete dbBase.days[date];
     for (const [k, v] of Object.entries(base.slots)) { if (v) dbBase.slots[k] = v; else delete dbBase.slots[k]; }
     for (const [k, v] of Object.entries(base.duties)) { if (v) dbBase.duties[k] = v; else delete dbBase.duties[k]; }
     const gNow = J.teacherGrid(db, monday), gBase = J.teacherGrid(dbBase, monday);
@@ -2004,9 +2011,13 @@ ${text}`;
       <tr class="r-p"><th>時間</th>${[1, 2, 3, 4, 5, 6].map((p) => `<td>${p}</td>`).join("")}</tr>`;
     for (const c of db.masters.classes) {
       h += `<tr class="r-cls"><th>${esc(c.name)}</th>`;
-      if (day.closed?.[c.id]) { h += `<td colspan="6" class="closed">${esc(day.closed[c.id])}</td></tr>`; continue; }
+      const wasOff = J.offDay(dbBase, date, c.id);
+      if (J.offDay(db, date, c.id)) {
+        const chg = !wasOff; if (chg) nChg++;
+        h += `<td colspan="6" class="closed ${chg ? "chg" : ""}">${esc(day.closed?.[c.id] || day.holiday || "")}</td></tr>`; continue;
+      }
       for (let p = 1; p <= 6; p++) {
-        const k = J.slotKey(date, c.id, p), now = db.slots[k], was = dbBase.slots[k];
+        const k = J.slotKey(date, c.id, p), now = db.slots[k], was = wasOff ? null : dbBase.slots[k];
         const chg = shown(now) !== shown(was) || (now?.sub || "") !== (was?.sub || "");
         if (chg) nChg++;
         h += `<td class="${chg ? "chg" : ""}">${esc(shown(now))}${chg && was ? `<small>← ${esc(shown(was))}</small>` : ""}</td>`;
@@ -2031,9 +2042,9 @@ ${text}`;
     h += `</table>`;
     // 変更の理由（その日のコマ、元の時点より後）
     const cut = base.snap ? base.snap.at : "";
-    const reasons = J.batches(db).filter((b) => b.type !== "import" && b.at > cut && !b.undone && b.type !== "undo" && b.entries.some((e) => e.key?.startsWith(date) && (e.kind || "slot") !== "week"));
+    const reasons = J.batches(db).filter((b) => b.type !== "import" && b.at > cut && !b.undone && b.type !== "undo" && b.entries.some((e) => e.key?.startsWith(date) && ["slot", "duty", "day"].includes(e.kind || "slot")));
     if (reasons.length) {
-      h += `<div class="cn-why"><b>変更の内容</b><ul>${reasons.reverse().map((b) => `<li>${esc(b.entries.filter((e) => e.key.startsWith(date) && (e.kind || "slot") === "slot").map((e) => { const { cls, p } = J.parseKey(e.key); return `${J.classById(db, cls)?.name} ${p}限 ${shown(e.before) || "空"}→${shown(e.after) || "空"}`; }).concat(b.entries.filter((e) => e.key.startsWith(date) && e.kind === "duty").map((e) => { const [, p, tid] = e.key.split("|"); return `${J.teacherName(db, tid)}先生 ${p}限 ${e.before?.label || "なし"}→${e.after?.label || "なし"}`; })).join("、") || "行事・休みの変更")}　<span class="note">${esc(b.reason || "")}</span></li>`).join("")}</ul></div>`;
+      h += `<div class="cn-why"><b>変更の内容</b><ul>${reasons.reverse().map((b) => `<li>${esc(b.entries.filter((e) => e.key.startsWith(date) && (e.kind || "slot") === "slot").map((e) => { const { cls, p } = J.parseKey(e.key); return `${J.classById(db, cls)?.name} ${p}限 ${shown(e.before) || "空"}→${shown(e.after) || "空"}`; }).concat(b.entries.filter((e) => e.key.startsWith(date) && e.kind === "duty").map((e) => { const [, p, tid] = e.key.split("|"); return `${J.teacherName(db, tid)}先生 ${p}限 ${e.before?.label || "なし"}→${e.after?.label || "なし"}`; })).concat(b.entries.filter((e) => e.key === date && e.kind === "day").map((e) => dayChange(db, e.before, e.after)).filter(Boolean)).join("、") || "行事の変更")}　<span class="note">${esc(b.reason || "")}</span></li>`).join("")}</ul></div>`;
     }
     if (!nChg && !reasons.length) h += `<p class="note">この日に変わったコマはありません。</p>`;
     return h + `</div>`;
@@ -2096,12 +2107,15 @@ ${text}`;
     if (DB.meta.shared) {
       const st = SYNC.status(), pend = J.pendingBatches(DB).length;
       const t = st.at ? st.at.toTimeString().slice(0, 5) : "";
-      sync = st.state === "offline" ? `<b class="ng-t" title="${esc(st.msg)}">共有：つながりません</b>${pend ? `（送信待ち ${pend}件・つながったら送ります）` : ""}`
+      sync = st.state === "badkey" ? `<b class="ng-t">共有：合言葉を入れ直してください</b> <button class="btn mini" id="st-rekey">入れ直す</button>${pend ? `（送信待ち ${pend}件）` : ""}`
+        : st.state === "offline" ? `<b class="ng-t" title="${esc(st.msg)}">共有：つながりません</b>${pend ? `（送信待ち ${pend}件・つながったら送ります）` : ""}`
         : pend ? `共有：送信中 ${pend}件` : st.state === "busy" ? "共有：確かめています…" : `共有：最新 ${t}`;
       sync += `（${ROLE_NAME[role()] || ""}）`;
+      if (st.badKeyToday >= 10) sync += ` <b class="ng-t" title="当てずっぽうで試されているかもしれません。続くときは合言葉を変えてください（gas/README.md）">今日の合言葉のまちがい ${st.badKeyToday}回</b>`;
       if (state.remoteNew) sync += ` <button class="btn mini" id="st-refresh">新しい変更を表示</button>`;
     }
     el.innerHTML = `${esc(DB.meta.year)}年度・${Object.keys(DB.weeks).length}週・変更 ${nChange}件<br>${sync}・記録名 ${esc(user())}`;
+    const rk = $("#st-rekey"); if (rk) rk.onclick = () => { document.querySelector('#tabs button[data-tab="data"]')?.click(); setTimeout(() => $("#sy-rekey")?.focus(), 0); };
     const rb = $("#st-refresh"); if (rb) rb.onclick = () => { state.remoteNew = false; state.sel = []; state.selT = null; state.selDay = null; renderAll(); };
     document.querySelectorAll("#tabs button").forEach((b) => { b.hidden = role() !== "owner" && ["import", "report", "master"].includes(b.dataset.tab); });
   }
@@ -2149,27 +2163,27 @@ ${text}`;
     const grid = J.teacherGrid(DB, mon);
     const changed = J.changedKeys(DB);
     const selSet = new Set(state.sel);
-    const checks = [], checkSet = new Set();   // 確認待ちの一覧は出さない（本人の決定 2026-12-03：わかばは直接打ち込むだけ）
-    const owner = role() === "owner";
 
+    const owner = role() === "owner";
     let h = `<div class="bar">
-      <button data-w="${list[idx - 1] || ""}" ${idx <= 0 ? "disabled" : ""}>◀ 前の週</button>
-      <select id="wk-sel">${list.map((m) => `<option value="${m}" ${m === mon ? "selected" : ""}>${esc(weekTitle(m))}</option>`).join("")}</select>
-      <button data-w="${list[idx + 1] || ""}" ${idx >= list.length - 1 ? "disabled" : ""}>次の週 ▶</button>
+      <button data-w="${esc(list[idx - 1] || "")}" ${idx <= 0 ? "disabled" : ""}>◀ 前の週</button>
+      <select id="wk-sel">${list.map((m) => `<option value="${esc(m)}" ${m === mon ? "selected" : ""}>${esc(weekTitle(m))}</option>`).join("")}</select>
+      <button data-w="${esc(list[idx + 1] || "")}" ${idx >= list.length - 1 ? "disabled" : ""}>次の週 ▶</button>
       <button data-w="${currentWeek()}">今週</button>
-      <span class="note">${role() === "viewer" ? "見るだけの合言葉です。" : role() === "wakaba" ? "わかばのコマを押すと選べます。" : "クラスのコマを押すと選べます。2つ選ぶと入れ替え（振替）。1つ選んでキーで直接入力：1国 2社 3数 4理 5英 6保 7音 8美 9技 0家 Q総合 W学活 E道徳 R行事（わかば：T自立 Y日生 U生単 I作業 O交流先と同じ）・Delで空・矢印で移動"}</span></div>`;
+      <details class="help"><summary>？ 使い方</summary><div class="help-pop">コマを押して、キーか教科を打って <kbd>Enter</kbd>（右へ進みます）。同じクラスの2コマを押すと入れ替え（振替）。キーの対応はコマを選ぶと出ます。先生の欄・行事の行も押すと直せます。まちがえたら「履歴」から取り消せます。</div></details>
+      ${owner ? `<span class="grow"></span>${newWeekPicker()}` : ""}</div>`;
     if (owner) {
       const fz = DB.absences?.[`${mon}|fuzai`];
       const openW = J.wishesOf(DB, mon).filter((w) => w.status === "未").length;
-      h += `<div class="bar wk-tools"><button class="btn" id="wk-fuzai">不在・行事を読み込む</button><span class="note">${fz ? `不在アプリ：${esc(fz.at)} 読み込み` : "不在アプリからまだ読んでいません"}</span>
+      h += `<div class="bar wk-tools"><button class="btn" id="wk-fuzai">不在・行事を読み込む</button><span class="note">${fz ? `不在アプリ：${esc(fz.at)} 読み込み` : "不在アプリ：まだ"}</span>
         ${fz ? (() => { const nd = teachers.filter((t) => !fz.done?.[t.id]).map((t) => t.name); return nd.length ? `<span class="note" title="先生の欄を押して、0 キーか「不在」のボタンで台帳に直接入れられます">入力完了でない先生：${esc(nd.join("・"))}</span>` : ""; })() : ""}
         ${openW ? `<button class="btn" id="wk-wish">未対応の希望 ${openW}件</button>` : ""}
         <button class="btn" id="wk-bes" title="授業のある時間ごとに、空いている先生（1〜3学年団）から1人ずつ別室対応を入れます。空きの多い先生ほど多め、同じ日に2回は避けます。すでに入っている時間はそのまま">別室対応を自動で入れる</button>
-        <button class="btn" id="wk-seisei" title="この週を自動で組むアプリで開きます（台帳から自動で読みます）">自動で組むアプリで開く ↗</button>
-        <span class="grow"></span><button class="btn" id="wk-reset" title="コマ・先生の予定・不在・希望を消して、作り直せるようにします">この週をまっさらにする</button>${newWeekPicker()}</div>`;
+        <button class="btn" id="wk-seisei" title="この週を自動で組むアプリで開きます（台帳から自動で読みます）">自動で組む ↗</button>
+        ${wakabaBar(mon)}<span class="grow"></span><button class="btn" id="wk-reset" title="コマ・先生の予定・不在・希望を消して、作り直せるようにします">この週をまっさらにする</button></div>`;
       h += weekSteps(mon);
     }
-    h += wakabaBar(mon, checks);
+    if (!owner) h += wakabaBar(mon);
     const warns = weekWarnings(mon, grid);
     if (warns.length) h += `<details class="card warnbox"><summary><b>確かめてほしいところ ${warns.length}件</b>（同じ時間に2か所にいる先生・不在なのに授業がある先生・先生のいない授業）</summary><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
     h += `<div class="wk-wrap"><table class="wk"><thead><tr><th class="rowh">第${DB.weeks[mon]?.no ?? ""}週</th>`;
@@ -2189,7 +2203,7 @@ ${text}`;
         if (day.closed && day.closed[c.id]) { h += `<td class="closed sep" colspan="6">${esc(day.closed[c.id] === "要確認" ? "空欄（理由未記入）" : day.closed[c.id])}</td>`; continue; }
         for (let p = 1; p <= 6; p++) {
           const key = J.slotKey(d, c.id, p), s = DB.slots[key];
-          const cls = ["cls", canSlot(key) ? "pick" : "", p === 1 ? "sep" : "", s ? "sub-" + s.sub : "", changed.has(key) ? "chg" : "", selSet.has(key) ? "sel" : "", checkSet.has(key) ? "chk" : "", s?.lock ? "lock" : ""].join(" ");
+          const cls = ["cls", canSlot(key) ? "pick" : "", p === 1 ? "sep" : "", s ? "sub-" + esc(s.sub) : "", changed.has(key) ? "chg" : "", selSet.has(key) ? "sel" : "", s?.lock ? "lock" : ""].join(" ");
           const inner = !s ? "" : s.label ? `<span class="lab">${esc(s.label)}</span><small>${esc(s.sub)}</small>` : esc(s.sub);
           h += `<td class="${cls}" data-k="${key}" title="${changed.has(key) ? "配ったあとに変わったコマ（くわしくは履歴タブ）" : ""}">${inner}</td>`;
         }
@@ -2222,7 +2236,7 @@ ${text}`;
       h += `</tr>`;
     }
     h += `</tbody></table></div>`;
-    h += `<div class="legend"><span><i class="lg-chg"></i>移行後に変えたコマ</span><span><i style="background:var(--duty)"></i>別室対応</span><span><i style="background:var(--meet)"></i>部会</span><span><i style="outline:2px solid var(--ng)"></i>同じ時間に2か所（要確認）</span><span><i class="lg-abs"></i>不在（不在アプリ・希望・台帳で入力）</span><span><i class="lg-lock"></i>希望で固定したコマ</span><span><i class="lg-shown"></i>先生の欄の表示を書きかえたコマ</span><span><i class="lg-chk"></i>わかば：交流先が変わった（確認待ち）</span><span>太字＋小さい字＝表示名と数える教科（例：幌中／道徳）</span></div>`;
+    h += `<div class="legend"><span><i class="lg-chg"></i>配ったあとに変わったコマ</span><span><i style="background:var(--duty)"></i>別室対応</span><span><i style="background:var(--meet)"></i>部会</span><span><i style="outline:2px solid var(--ng)"></i>同じ時間に2か所（要確認）</span><span><i class="lg-abs"></i>不在（不在アプリ・希望・台帳で入力）</span><span><i class="lg-lock"></i>希望で固定したコマ</span><span><i class="lg-shown"></i>先生の欄の表示を書きかえたコマ</span><span>太字＋小さい字＝表示名と数える教科（例：幌中／道徳）</span></div>`;
 
     const last = dates[dates.length - 1];
     const subs = [...J.COUNT_SUBS, "行事", "総時数"].flatMap((s) => (s === "技家" ? ["技家", "技術", "家庭"] : [s]));   // 技家は技術・家庭に分けても見せる
@@ -2316,35 +2330,23 @@ ${text}`;
     };
   }
 
-  /* ---------- わかば：依頼と完了・確認待ち・なぞる ---------- */
-  function wakabaBar(mon, checks) {
+  /* ---------- わかば：入力の依頼と完了・キーの対応 ---------- */
+  function wakabaBar(mon) {
     const w = DB.weeks[mon] || {}, r = role();
     if (r === "viewer") return "";
     const stName = { asked: "入力をお願い中", done: "入力完了" }[w.wakaba] || "まだお願いしていません";
-    const autos = [];
-    let h = `<div class="card wak-bar ${checks.length ? "has-chk" : ""}"><div class="bar"><b>わかば</b><span class="wak-st wak-${w.wakaba || "none"}">${stName}${w.wakabaAt ? `（${esc(w.wakabaAt)}${w.wakabaBy ? " " + esc(w.wakabaBy) : ""}）` : ""}</span>
+    if (r === "owner") return `<span class="wak-inline"><b>わかば</b><span class="wak-st wak-${esc(w.wakaba || "none")}">${stName}${w.wakabaAt ? `（${esc(w.wakabaAt)}）` : ""}</span>${w.wakaba !== "asked" ? `<button class="btn" id="wak-ask">入力をお願いする</button>` : ""}</span>`;
+    let h = `<div class="card wak-bar"><div class="bar"><b>わかば</b><span class="wak-st wak-${esc(w.wakaba || "none")}">${stName}${w.wakabaAt ? `（${esc(w.wakabaAt)}${w.wakabaBy ? " " + esc(w.wakabaBy) : ""}）` : ""}</span>
       ${r === "owner" && w.wakaba !== "asked" ? `<button class="btn" id="wak-ask">わかばの入力をお願いする</button>` : ""}
       ${r === "wakaba" && w.wakaba !== "done" ? `<button class="btn primary" id="wak-done">入力完了</button>` : ""}
-      <span class="note">わかばのコマを1つ押して、教科を打って Enter（自立・じりつ・自 など）か、下のキーで入れます。</span></div>
+      ${r === "wakaba" ? `<span class="note">わかばのコマを1つ押して、教科を打って Enter（自立・じりつ・自 など）か、下のキーで入れます。</span>` : ""}</div>
       <div class="keymap">${KEYORDER.split("").map((k) => `<span class="kchip ro ${"tyui".includes(k) ? "k-wak" : ""}"><kbd>${k.toUpperCase()}</kbd>${KEYSUB[k]}</span>`).join("")}<span class="kchip ro k-wak"><kbd>O</kbd>交流先と同じ</span><span class="kchip ro"><kbd>Del</kbd>空にする</span><span class="kchip ro"><kbd>←→↑↓</kbd>移動</span></div>`;
-    if (checks.length) {
-      h += `<div><b class="ng-t">確認待ち ${checks.length}件</b> <span class="note">交流先のコマが変わりました。わかばのコマを「このまま」にするか、直してください。</span><ul class="chk-list">`;
-      for (const c of checks) {
-        h += `<li>${esc(keyText(c.key))}：交流先 ${esc(J.classById(DB, J.parseKey(c.baseKey).cls)?.name)} が ${esc(slotText(c.was))} → <b>${esc(slotText(c.base))}</b>（わかばは ${esc(slotText(c.mine))}）
-          ${canSlot(c.key) ? `<button class="btn mini" data-ack="${c.key}">このまま</button><button class="btn mini" data-fol="${c.key}">交流先に合わせる</button><button class="btn mini" data-open="${c.key}">選ぶ</button>` : ""}</li>`;
-      }
-      h += `</ul></div>`;
-    }
-    if (autos.length) h += `<details><summary class="note">通常級の変更で一緒に変わったわかばのコマ（${autos.length}件まで）</summary><ul>${autos.map((e) => `<li>${esc(keyText(e.key))}：${esc(slotText(e.before))} → ${esc(slotText(e.after))}　<span class="note">${esc((e.at || "").replace("T", " ").slice(5, 16))} ${esc(e.by || "")}</span></li>`).join("")}</ul></details>`;
     return h + `</div>`;
   }
   function bindWakabaBar(mon) {
     const done = (fn, msg) => { try { const r = fn(); if (r && r.batch === null) { toast("変わるところがありません"); return; } if (save()) toast(msg); setStatus(); renderWeek(); } catch (e) { alert(e.message); } };
     if ($("#wak-ask")) $("#wak-ask").onclick = () => done(() => J.setWakabaStatus(DB, mon, "asked", { by: user() }), "わかばの入力をお願いしました");
     if ($("#wak-done")) $("#wak-done").onclick = () => done(() => J.setWakabaStatus(DB, mon, "done", { by: user() }), "入力完了を知らせました");
-    document.querySelectorAll("[data-ack]").forEach((b) => b.onclick = () => done(() => J.ack(DB, b.dataset.ack, { by: user() }), "このままにしました"));
-    document.querySelectorAll("[data-fol]").forEach((b) => b.onclick = () => done(() => J.setFollow(DB, b.dataset.fol, { by: user(), reason: "交流先の変更に合わせる" }), "交流先に合わせました"));
-    document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { state.sel = [b.dataset.open]; state.selT = null; state.selDay = null; renderWeek(); });
   }
 
   /** 別室対応を自動で入れる（1回の記録なので、履歴から丸ごと取り消せる） */
@@ -2491,7 +2493,7 @@ ${text}`;
     }
     for (const d of J.datesOfWeek(DB, mon)) for (const c of DB.masters.classes) for (let p = 1; p <= 6; p++) {
       const s = DB.slots[J.slotKey(d, c.id, p)];
-      if (s && s.sub && !["行事", "学活", "総合", "道徳"].includes(s.sub) && !J.teachersOf(DB, d, c.id, p).length)
+      if (s && s.sub && !J.offDay(DB, d, c.id) && !["行事", "学活", "総合", "道徳"].includes(s.sub) && !J.teachersOf(DB, d, c.id, p).length)
         out.push(`${md(d)}（${J.dowOf(d)}）${p}限 ${c.name} ${s.sub}：担当の先生がいません`);
     }
     return out;
@@ -2503,6 +2505,7 @@ ${text}`;
     const i = state.sel.indexOf(key);
     if (i >= 0) state.sel.splice(i, 1);
     else if (state.sel.length >= 2) state.sel = [key];
+    else if (state.sel.length === 1 && J.parseKey(state.sel[0]).cls !== J.parseKey(key).cls) state.sel = [key];   // 入れ替えは同じクラスの中だけ。違うクラスは選び直し
     else state.sel.push(key);
     renderWeek();
   }
@@ -2542,7 +2545,7 @@ ${text}`;
       <label>休みの名前 <input id="dy-hol" size="12" value="${esc(day.holiday || "")}" placeholder="例：文化の日"></label></div>
       <div class="bar"><span>1日まるごと授業が無いクラス</span>${DB.masters.classes.map((c) => `<label>${esc(c.name)} <input class="dy-cl" data-c="${c.id}" size="7" value="${esc(day.closed?.[c.id] || "")}" placeholder="例：学級閉鎖"></label>`).join("")}</div>
       <div class="bar"><button class="btn primary" id="dy-save">保存する</button><button class="btn" id="ed-clear">閉じる</button>
-      <span class="note">行事の欄は <kbd>Enter</kbd> で保存して次の日へ、<kbd>Shift</kbd>＋<kbd>Enter</kbd> で改行。休みの名前を入れると、その日は全クラス休みとして印刷します（コマは消えません）。</span></div></div>`;
+      <span class="note">行事の欄は <kbd>Enter</kbd> で保存して次の日へ、<kbd>Shift</kbd>＋<kbd>Enter</kbd> で改行。休みの名前（全クラス）や学級閉鎖（クラスごと）を入れると、そのコマは印刷に出ず、<b>時数にも数えません</b>。コマは消えないので、名前を消せば元に戻ります。</span></div></div>`;
   }
   /** 先生の欄：授業の先生を代える・表示を2行で書きかえる（わかばの合言葉では、わかばの授業がある時間だけ） */
   function showPanel(tk, g) {
@@ -2586,6 +2589,7 @@ ${text}`;
   function setAbsentAt(tk, how) {
     const [date, p, tid] = tk.split("|"), mon = state.week;
     const di = Math.round((new Date(date + "T00:00:00") - new Date(mon + "T00:00:00")) / 864e5);
+    if (di < 0 || di > 4) { alert("土曜・日曜の不在は入れられません（不在の表は月〜金です）。予定の「年休」などで入れてください。"); return; }
     const g = J.teacherGrid(DB, mon)[tid]?.[`${date}|${p}`];
     if (how === "toggle") how = g?.absent ? "off" : "one";
     const ps = how === "one" || how === "off" ? [+p] : how === "after" ? [1, 2, 3, 4, 5, 6].filter((x) => x >= +p) : [1, 2, 3, 4, 5, 6];
@@ -2621,7 +2625,7 @@ ${text}`;
       const date = state.selDay;
       try {
         const r = J.setDay(DB, date, { events: $("#dy-ev").value.replace(/\r/g, "").trim(), holiday: $("#dy-hol").value.trim(), closed }, { by: user() });
-        if (r.batch && save()) { toast(`${md(date)} の行事などを保存しました`); setStatus(); }
+        if (r.batch && save()) { toast(`${md(date)} の行事などを保存しました` + ((n) => n ? `（休み・学級閉鎖の ${n}コマは時数に数えません）` : "")(Object.keys(DB.slots).filter((k) => k.startsWith(date + "|") && DB.slots[k]?.sub && J.offDay(DB, date, J.parseKey(k).cls)).length)); setStatus(); }
       } catch (e) { alert(e.message); return; }
       const ds = J.datesOfWeek(DB, state.week), i = ds.indexOf(date);
       state.selT = null; state.selDay = next && i >= 0 && i < ds.length - 1 ? ds[i + 1] : null;
@@ -2812,12 +2816,12 @@ ${text}`;
     if (!list.length) h += `<div class="empty">まだ変更はありません。</div>`;
     for (const b of list.slice(0, 200)) {
       const isImport = b.type === "import";
-      const kinds = { set: "変更", swap: "入れ替え", undo: "取り消し", import: "取り込み", duty: "先生の予定", teacher: "先生の変更", day: "行事・休み", week: "週の項目", publish: "配布版の控え", reset: "週をまっさらに", report: "市教委コピー", follow: "わかば：なぞる", ack: "わかば：確認", wakaba: "わかばの状態", wish: "希望", fuzai: "不在アプリ", show: "表示の書きかえ", absent: "不在（台帳で入力）", seisei: "自動で組むアプリ", masters: "設定" };
+      const kinds = { set: "変更", swap: "入れ替え", undo: "取り消し", import: "取り込み", duty: "先生の予定", teacher: "先生の変更", day: "行事・休み", week: "週の項目", publish: "配布版の控え", reset: "週をまっさらに", report: "市教委コピー", follow: "わかば：交流先と同じ", ack: "（古い記録）確認", wakaba: "わかばの状態", wish: "希望", fuzai: "不在アプリ", show: "表示の書きかえ", absent: "不在（台帳で入力）", seisei: "自動で組むアプリ", masters: "設定" };
       const mayUndo = b.type !== "undo" && b.type !== "publish" && (role() === "owner" || (role() === "wakaba" && b.entries.every((e) => J.canWrite(DB, "wakaba", e))));
       const rows = b.entries.filter((e) => (e.kind || "slot") === "slot" && (e.before?.sub ?? null) !== (e.after?.sub ?? null));
-      h += `<div class="card hist ${b.undone ? "undone" : ""}"><div class="bar"><b>${kinds[b.type] || b.type}</b><span>${esc((b.at || "").replace("T", " ").slice(0, 16))}</span><span class="note">${esc(b.by || "")}</span>
+      h += `<div class="card hist ${b.undone ? "undone" : ""}"><div class="bar"><b>${kinds[b.type] || esc(b.type)}</b><span>${esc((b.at || "").replace("T", " ").slice(0, 16))}</span><span class="note">${esc(b.by || "")}</span>
         <span class="grow">${esc(b.reason || "")}</span>
-        ${b.pending ? `<span class="note">送信待ち</span>` : ""}${b.undone ? `<span class="note">取り消し済み</span>` : mayUndo ? `<button class="btn" data-undo="${b.batch}">取り消す</button>` : ""}</div>`;
+        ${b.pending ? `<span class="note">送信待ち</span>` : ""}${b.undone ? `<span class="note">取り消し済み</span>` : mayUndo ? `<button class="btn" data-undo="${esc(b.batch)}">取り消す</button>` : ""}</div>`;
       if (isImport) h += `<div class="note">コマの変化 ${rows.length}件${rows.length ? "：" + rows.slice(0, 8).map((e) => `${esc(keyText(e.key))} ${esc(slotText(e.before))}→${esc(slotText(e.after))}`).join("、") + (rows.length > 8 ? " …" : "") : ""}</div>`;
       else if (b.type === "follow" && b.entries.length > 4) h += `<div class="note">${b.entries.length}コマを「交流先をなぞる」にしました（${[...new Set(b.entries.map((e) => J.classById(DB, J.parseKey(e.key).cls)?.name))].join("・")}）</div>`;
       else h += `<ul>${b.entries.map((e) => `<li>${entryText(e)}</li>`).join("")}</ul>`;
@@ -2845,7 +2849,7 @@ ${text}`;
       const fol = e.after?.follow && !e.before?.follow ? "（交流先をなぞる）" : e.auto ? "（交流先といっしょに）" : "";
       return `${esc(keyText(e.key))}：${esc(slotText(e.before))}${esc(tn(e.before))} → <b>${esc(slotText(e.after))}${esc(tn(e.after))}</b><span class="note">${fol}</span>`;
     }
-    if (kind === "duty") { const [d, p, tid] = e.key.split("|"); const dt = (x) => [x?.label, x?.show ? "表示「" + x.show.replace("\n", " ") + "」" : ""].filter(Boolean).join("・") || "なし"; return `${md(d)}（${J.dowOf(d)}）${p}限 ${esc(J.teacherName(DB, tid))}：${esc(dt(e.before))} → <b>${esc(dt(e.after))}</b>`; }
+    if (kind === "duty") { const [d, p, tid] = e.key.split("|"); const dt = (x) => [x?.label, x?.show ? "表示「" + x.show.replace("\n", " ") + "」" : ""].filter(Boolean).join("・") || "なし"; return `${esc(md(d))}（${esc(J.dowOf(d))}）${esc(p)}限 ${esc(J.teacherName(DB, tid))}：${esc(dt(e.before))} → <b>${esc(dt(e.after))}</b>`; }
     if (kind === "day") return `${md(e.key)}（${J.dowOf(e.key)}）の行事・休み：${esc([e.after?.events, e.after?.holiday, Object.entries(e.after?.closed || {}).map(([c, r]) => c + " " + r).join("、")].filter(Boolean).join("／") || "なし")}`;
     if (kind === "week") return `${esc(weekTitle(e.key))}：${esc(e.after?.wakaba && e.after.wakaba !== e.before?.wakaba ? "わかば " + ({ asked: "お願い", done: "入力完了" }[e.after.wakaba] || e.after.wakaba) : e.after?.pubRev !== e.before?.pubRev ? "配布版 " + e.after?.pubRev : "ひとこと欄など")}`;
     if (kind === "snap") return `${esc(weekTitle(e.key.split("|")[0]))}：配布版 ${esc(e.key.split("|")[1])} を控えた`;
@@ -2853,7 +2857,7 @@ ${text}`;
     if (kind === "abs") { const [m, src] = e.key.split("|"); const n = Object.values(e.after?.rows || {}).flat().filter(Boolean).length; return `${esc(weekTitle(m))}：${{ chat: "希望で空ける", daicho: "台帳で入れた不在" }[src] || "不在アプリの不在"} ${n}コマ`; }
     if (kind === "wish") return `希望カード「${esc((e.after || e.before)?.text?.slice(0, 30) || "")}」：${esc(e.after?.status || "消す")}`;
     if (kind === "masters") return `設定（先生・クラス・担当表・標準時数）を変える`;
-    if (kind === "ack") return `${esc(keyText(e.key))}：交流先の変更を確かめた（このまま）`;
+    if (kind === "ack") return `${esc(keyText(e.key))}：（古い記録）確かめた印`;
     return esc(e.key);
   }
 
@@ -3203,27 +3207,29 @@ ${text}`;
     const sec = $("#tab-data");
     const cf = SYNC.config(), shared = !!DB?.meta?.shared;
     let h = `<div class="card"><b>記録する名前</b>　<input id="user" value="${esc(user())}" size="12"> <span class="note">履歴に「誰が変えたか」として残ります。</span></div>
-      <div class="card"><b>共有の台帳（GAS＋スプレッドシート）</b>
+      <div class="card"><b>台帳につなぐ</b>
+      ${shared && cf.badKey ? `<div class="link-hi"><b class="ng-t">合言葉が違うと言われました。</b>合言葉が変わったときに出ます。新しい合言葉を入れて <kbd>Enter</kbd>（この端末の変更はそのまま送ります）
+        <div class="bar"><label>合言葉 <input id="sy-rekey" type="password" size="12"></label><button class="btn primary" id="sy-rekey-go">入れ直す</button></div></div>` : ""}
       ${shared ? `<p>つないでいます：役割 <b>${esc(ROLE_NAME[role()] || "")}</b>　<span class="note">${esc(cf.url.replace(/^https:\/\/script\.google\.com\/macros\/s\/(.{6}).*$/, "…/s/$1…"))}</span></p>
         <button class="btn primary" id="sy-now">今すぐ確かめる</button> <button class="btn" id="sy-off">切る（この端末だけで使う）</button>
         <p class="note">変えるとすぐ送り、10秒ごとにほかの人の変更を受け取ります。つながらないときもこの端末に保存し、つながったら送ります。</p>`
       : `${LINK_URL ? `<p class="link-hi">つなぐ用のリンクから開きました。<b>合言葉を入れて Enter</b> を押すとつながります。</p>` : ""}
         <div class="bar"><label class="grow">URL <input id="sy-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(LINK_URL || cf.url)}"></label>
         <label>合言葉 <input id="sy-key" type="password" size="12"></label><button class="btn primary" id="sy-on">つなぐ</button></div>
-        <p class="note">URL と合言葉は本人からもらってください（つなぐ用のリンクから開くと URL は入っています）。合言葉で役割（本人・わかば・見るだけ）が決まります。</p>`}</div>
+        <p class="note">URL と合言葉は本人からもらってください（つなぐ用のリンクから開くと URL は入っています）。合言葉で役割（本人・わかば）が決まります。見るだけの合言葉は先生方の閲覧ページ用で、ここではつなげません。</p>`}</div>
       ${shared && role() === "owner" ? `<div class="card"><b>つなぐ用のリンク</b>　<span class="note">このリンクを開くと台帳の URL が入った状態になり、合言葉を入れるだけでつながります。ブックマークすれば次からは開くだけです。台帳の URL が入っているので、渡すのは教職員だけにしてください（合言葉は別に伝えます）。</span>
         <div class="bar"><input id="sy-link" class="grow" readonly value="${esc(joinLink(cf.url))}"><button class="btn" id="sy-copy">コピー</button></div></div>` : ""}`;
     if (role() !== "owner") { sec.innerHTML = h + (DB ? `<div class="card"><button class="btn" id="export">JSONで書き出す（控え）</button></div>` : ""); bindSync(); bindExport(); $("#user").onchange = (e) => { localStorage.setItem(LS_USER, e.target.value.trim() || "本人"); setStatus(); }; return; }
     h += `
-      <div class="card"><b>台帳を読み込む</b>
-      <p class="note">はじめは移行スクリプト（tools/import_excel.py）が作る ledger_seed.json を読み込みます。読み込むと、この端末の台帳は置き換わります。</p>
-      <div class="drop" id="drop">ここに JSON ファイルをドロップ、または <input type="file" id="file" accept=".json,application/json"></div></div>`;
+      <details class="card" ${DB && !shared && !LINK_URL ? "open" : ""}><summary><b>台帳のファイルを読み込む</b>　<span class="note">時間割係が最初に1回だけ使います。ふだんは使いません</span></summary>
+      <p class="note">控え（JSON）や移行用のファイルを読み込みます。読み込むと、この端末の台帳は置き換わります。</p>
+      <div class="drop" id="drop">ここにファイルをドロップ、または <input type="file" id="file" accept=".json,application/json"></div></details>`;
     if (DB) {
       const closed = Object.entries(DB.days).flatMap(([d, v]) => Object.entries(v.closed || {}).map(([c, r]) => `${d} ${c}：${r}`));
       const nChange = J.batches(DB).filter((b) => b.type !== "import").length;
       h += `<div class="card"><b>今の台帳</b>
         <table class="sum"><tr><th class="l">年度</th><td>${esc(DB.meta.year)}</td></tr>
-        <tr><th class="l">週</th><td>${Object.keys(DB.weeks).length}（第${Math.min(...Object.values(DB.weeks).map((w) => w.no || 99))}〜${Math.max(...Object.values(DB.weeks).map((w) => w.no || 0))}週）</td></tr>
+        <tr><th class="l">週</th><td>${Object.keys(DB.weeks).length ? `${Object.keys(DB.weeks).length}（第${Math.min(...Object.values(DB.weeks).map((w) => w.no || 99))}〜${Math.max(...Object.values(DB.weeks).map((w) => w.no || 0))}週）` : "まだありません（週の表の「新しい週を作る」から）"}</td></tr>
         <tr><th class="l">コマ</th><td>${Object.keys(DB.slots).length}</td></tr>
         <tr><th class="l">先生の予定</th><td>${Object.keys(DB.duties || {}).length}（別室対応・部会など）</td></tr>
         <tr><th class="l">台帳で変えた件数</th><td>${nChange}</td></tr>
@@ -3292,6 +3298,11 @@ ${text}`;
     }
     if ($("#sy-now")) $("#sy-now").onclick = async () => { await SYNC.tick(); toast(SYNC.status().state === "ok" ? "最新です" : "つながりません：" + SYNC.status().msg); renderData(); };
     if ($("#sy-off")) $("#sy-off").onclick = () => { if (confirm("共有を切ります。この端末の台帳はそのまま残ります（このあとの変更は共有されません）。")) { SYNC.disconnect(); renderAll(); } };
+    if ($("#sy-rekey-go")) {
+      const go = async () => { try { await SYNC.rekey($("#sy-rekey").value.trim()); toast("合言葉を入れ直しました"); setStatus(); renderData(); } catch (e) { alert(e.message); } };
+      $("#sy-rekey-go").onclick = go;
+      $("#sy-rekey").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } };
+    }
     if ($("#sy-on")) $("#sy-on").onclick = async () => {
       const url = $("#sy-url").value.trim(), key = $("#sy-key").value.trim();
       if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(url)) { alert("URL は https://script.google.com/macros/s/…/exec の形です"); return; }
@@ -3328,8 +3339,12 @@ ${text}`;
     document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("on", s.id === "tab-" + tab));
     RENDER[tab]();
   });
+  /* ---------- 使い方の吹き出し：Esc と外側を押したら閉じる ---------- */
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll("details.help[open]").forEach((d) => d.removeAttribute("open")); }, true);
+  document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
+
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 00:36:55";
+  const BUILD = "2026-12-04 06:21:36";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
