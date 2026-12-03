@@ -157,6 +157,7 @@ table.sum .c-ka { background: #fde2e4; }
 .kchip kbd, .btn kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border: 1px solid #94a3b8; border-bottom-width: 2px; border-radius: 4px; background: #f8fafc; font: 600 12px/1.4 ui-monospace, Consolas, monospace; color: #111; text-align: center; }
 .kchip.k-duty { background: #e0f4fc; } .kchip.k-meet { background: #e8f5dc; } .kchip.k-abs { background: #e5e5e5; }
 .kchip.k-wak { background: #fff4d6; border-color: #e0b84c; } .kchip.ro.k-wak:hover { background: #fff4d6; }
+.link-hi { background: #fff7d6; border: 1px solid #e0b84c; border-radius: 6px; padding: 6px 10px; }
 
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
@@ -3184,9 +3185,12 @@ ${text}`;
       ${shared ? `<p>つないでいます：役割 <b>${esc(ROLE_NAME[role()] || "")}</b>　<span class="note">${esc(cf.url.replace(/^https:\/\/script\.google\.com\/macros\/s\/(.{6}).*$/, "…/s/$1…"))}</span></p>
         <button class="btn primary" id="sy-now">今すぐ確かめる</button> <button class="btn" id="sy-off">切る（この端末だけで使う）</button>
         <p class="note">変えるとすぐ送り、10秒ごとにほかの人の変更を受け取ります。つながらないときもこの端末に保存し、つながったら送ります。</p>`
-      : `<div class="bar"><label class="grow">URL <input id="sy-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cf.url)}"></label>
+      : `${LINK_URL ? `<p class="link-hi">つなぐ用のリンクから開きました。<b>合言葉を入れて Enter</b> を押すとつながります。</p>` : ""}
+        <div class="bar"><label class="grow">URL <input id="sy-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(LINK_URL || cf.url)}"></label>
         <label>合言葉 <input id="sy-key" type="password" size="12"></label><button class="btn primary" id="sy-on">つなぐ</button></div>
-        <p class="note">URL と合言葉は本人からもらってください（gas/README.md の手順で作ります）。合言葉で役割（本人・わかば・見るだけ）が決まります。</p>`}</div>`;
+        <p class="note">URL と合言葉は本人からもらってください（つなぐ用のリンクから開くと URL は入っています）。合言葉で役割（本人・わかば・見るだけ）が決まります。</p>`}</div>
+      ${shared && role() === "owner" ? `<div class="card"><b>つなぐ用のリンク</b>　<span class="note">このリンクを開くと台帳の URL が入った状態になり、合言葉を入れるだけでつながります。ブックマークすれば次からは開くだけです。台帳の URL が入っているので、渡すのは教職員だけにしてください（合言葉は別に伝えます）。</span>
+        <div class="bar"><input id="sy-link" class="grow" readonly value="${esc(joinLink(cf.url))}"><button class="btn" id="sy-copy">コピー</button></div></div>` : ""}`;
     if (role() !== "owner") { sec.innerHTML = h + (DB ? `<div class="card"><button class="btn" id="export">JSONで書き出す（控え）</button></div>` : ""); bindSync(); bindExport(); $("#user").onchange = (e) => { localStorage.setItem(LS_USER, e.target.value.trim() || "本人"); setStatus(); }; return; }
     h += `
       <div class="card"><b>台帳を読み込む</b>
@@ -3255,7 +3259,15 @@ ${text}`;
       const d = new Date(); a.download = `時間割台帳_${J.fmt(d)}_${d.toTimeString().slice(0, 5).replace(":", "")}.json`; a.click(); URL.revokeObjectURL(a.href);
     };
   }
+  /** つなぐ用のリンク（公開ページ＋#daicho=台帳の URL）。URL は # のあとなので GitHub には送られない */
+  const PUBLIC_URL = "https://choppermoon1623-tech.github.io/jikanwari-daicho/";
+  function joinLink(url) { return `${PUBLIC_URL}#daicho=${encodeURIComponent(url)}`; }
   function bindSync() {
+    if ($("#sy-copy")) $("#sy-copy").onclick = async () => { const v = $("#sy-link").value; try { await navigator.clipboard.writeText(v); toast("コピーしました"); } catch (e) { $("#sy-link").select(); toast("選んだので Ctrl+C でコピーしてください"); } };
+    if ($("#sy-key")) {
+      $("#sy-key").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("#sy-on").click(); } };
+      if (LINK_URL) $("#sy-key").focus();
+    }
     if ($("#sy-now")) $("#sy-now").onclick = async () => { await SYNC.tick(); toast(SYNC.status().state === "ok" ? "最新です" : "つながりません：" + SYNC.status().msg); renderData(); };
     if ($("#sy-off")) $("#sy-off").onclick = () => { if (confirm("共有を切ります。この端末の台帳はそのまま残ります（このあとの変更は共有されません）。")) { SYNC.disconnect(); renderAll(); } };
     if ($("#sy-on")) $("#sy-on").onclick = async () => {
@@ -3295,7 +3307,13 @@ ${text}`;
     RENDER[tab]();
   });
   load();
-  if (!DB) document.querySelector('[data-tab="data"]').click();
+  // つなぐ用のリンク（#daicho=台帳の URL）から開いたとき：まだその台帳につないでいなければ、URL を入れた「データ」を出す
+  const LINK_URL = (() => {
+    const u = (new URLSearchParams(location.hash.slice(1)).get("daicho") || "").trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return "";
+    return DB?.meta?.shared && SYNC.config().url === u ? "" : u;
+  })();
+  if (!DB || LINK_URL) document.querySelector('[data-tab="data"]').click();
   renderAll();
   if (DB?.meta?.shared) SYNC.start();
 })();
