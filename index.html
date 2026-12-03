@@ -159,6 +159,13 @@ table.sum .c-ka { background: #fde2e4; }
 .kchip.k-wak { background: #fff4d6; border-color: #e0b84c; } .kchip.ro.k-wak:hover { background: #fff4d6; }
 .link-hi { background: #fff7d6; border: 1px solid #e0b84c; border-radius: 6px; padding: 6px 10px; }
 
+/* 行事の行（押して打ち込む） */
+table.wk td.evpick { cursor: text; } table.wk td.evpick:hover { background: #fff7d6; }
+table.wk td.ev.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
+.ev-empty { color: #b8b8b8; font-size: 11px; }
+/* 新しい版の知らせ */
+.newver { position: sticky; top: 0; z-index: 50; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 6px 12px; background: #fff4d6; border-bottom: 2px solid #e0b84c; font-weight: bold; }
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -2167,8 +2174,8 @@ ${text}`;
     if (warns.length) h += `<details class="card warnbox"><summary><b>確かめてほしいところ ${warns.length}件</b>（同じ時間に2か所にいる先生・不在なのに授業がある先生・先生のいない授業）</summary><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
     h += `<div class="wk-wrap"><table class="wk"><thead><tr><th class="rowh">第${DB.weeks[mon]?.no ?? ""}週</th>`;
     for (const d of dates) h += `<th class="dayh sep ${owner ? "dpick" : ""} ${state.selDay === d ? "sel" : ""}" colspan="6" data-day="${d}" title="${owner ? "押すと行事・休み・学級閉鎖を直せます" : ""}">${md(d)}（${J.dowOf(d)}）</th>`;
-    h += `</tr><tr><th class="rowh">行事</th>`;
-    for (const d of dates) h += `<td class="ev sep" colspan="6">${esc(DB.days[d]?.events || "")}</td>`;
+    h += `</tr><tr><th class="rowh" title="${owner ? "行事の欄を押すと打ち込めます" : ""}">行事${owner ? " ✎" : ""}</th>`;
+    for (const d of dates) h += `<td class="ev sep ${owner ? "evpick" : ""} ${state.selDay === d ? "sel" : ""}" colspan="6" data-day="${d}" title="${owner ? "押すと行事を打ち込めます" : ""}">${esc(DB.days[d]?.events || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 行事</span>' : "")}</td>`;
     h += `</tr><tr><th class="rowh">時限</th>`;
     for (const d of dates) for (let p = 1; p <= 6; p++) h += `<th class="${p === 1 ? "sep" : ""}">${p}</th>`;
     h += `</tr></thead><tbody>`;
@@ -2232,6 +2239,7 @@ ${text}`;
     $("#wk-sel").onchange = (e) => { state.week = e.target.value; state.sel = []; renderWeek(); };
     sec.querySelectorAll("td.pick").forEach((td) => td.onclick = () => pick(td.dataset.k));
     sec.querySelectorAll("td.tpick").forEach((td) => td.onclick = () => { state.sel = []; state.selDay = null; state.selT = state.selT === td.dataset.t ? null : td.dataset.t; renderWeek(); });
+    sec.querySelectorAll("td.evpick").forEach((td) => td.onclick = () => { if (state.selDay === td.dataset.day) return; state.sel = []; state.selT = null; state.selDay = td.dataset.day; renderWeek(); });
     sec.querySelectorAll("th.dpick").forEach((th) => th.onclick = () => { state.sel = []; state.selT = null; state.selDay = state.selDay === th.dataset.day ? null : th.dataset.day; renderWeek(); });
     bindEditPanel();
     bindWakabaBar(mon);
@@ -2534,7 +2542,7 @@ ${text}`;
       <label>休みの名前 <input id="dy-hol" size="12" value="${esc(day.holiday || "")}" placeholder="例：文化の日"></label></div>
       <div class="bar"><span>1日まるごと授業が無いクラス</span>${DB.masters.classes.map((c) => `<label>${esc(c.name)} <input class="dy-cl" data-c="${c.id}" size="7" value="${esc(day.closed?.[c.id] || "")}" placeholder="例：学級閉鎖"></label>`).join("")}</div>
       <div class="bar"><button class="btn primary" id="dy-save">保存する</button><button class="btn" id="ed-clear">閉じる</button>
-      <span class="note">休みの名前を入れると、その日は全クラス休みとして印刷します（コマは消えません）。</span></div></div>`;
+      <span class="note">行事の欄は <kbd>Enter</kbd> で保存して次の日へ、<kbd>Shift</kbd>＋<kbd>Enter</kbd> で改行。休みの名前を入れると、その日は全クラス休みとして印刷します（コマは消えません）。</span></div></div>`;
   }
   /** 先生の欄：授業の先生を代える・表示を2行で書きかえる（わかばの合言葉では、わかばの授業がある時間だけ） */
   function showPanel(tk, g) {
@@ -2608,10 +2616,24 @@ ${text}`;
     if ($("#ed-follow")) $("#ed-follow").onclick = () => run((reason) => J.setFollow(DB, state.sel[0], { reason: reason || "交流先に合わせる", by: user() }));
     if ($("#ed-tch")) $("#ed-tch").onclick = () => run((reason) => J.setTeachers(DB, state.sel[0], [...document.querySelectorAll(".tch-pick input:checked")].map((x) => x.value), { reason, by: user() }));
     const done = (r, msg) => { if (r.batch && save()) { toast(msg); setStatus(); } state.selT = null; state.selDay = null; renderWeek(); };
-    if ($("#dy-save")) $("#dy-save").onclick = () => {
+    const saveDay = (next) => {
       const closed = {}; document.querySelectorAll(".dy-cl").forEach((x) => { if (x.value.trim()) closed[x.dataset.c] = x.value.trim(); });
-      try { done(J.setDay(DB, state.selDay, { events: $("#dy-ev").value.trim(), holiday: $("#dy-hol").value.trim(), closed }, { by: user() }), "日の情報を保存しました"); } catch (e) { alert(e.message); }
+      const date = state.selDay;
+      try {
+        const r = J.setDay(DB, date, { events: $("#dy-ev").value.replace(/\r/g, "").trim(), holiday: $("#dy-hol").value.trim(), closed }, { by: user() });
+        if (r.batch && save()) { toast(`${md(date)} の行事などを保存しました`); setStatus(); }
+      } catch (e) { alert(e.message); return; }
+      const ds = J.datesOfWeek(DB, state.week), i = ds.indexOf(date);
+      state.selT = null; state.selDay = next && i >= 0 && i < ds.length - 1 ? ds[i + 1] : null;
+      renderWeek();
     };
+    if ($("#dy-save")) $("#dy-save").onclick = () => saveDay(false);
+    const ev = $("#dy-ev");
+    if (ev) {
+      ev.focus({ preventScroll: true }); ev.setSelectionRange(ev.value.length, ev.value.length);
+      ev.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveDay(true); } };
+      ["#dy-hol"].concat([...document.querySelectorAll(".dy-cl")].map((x) => x)).forEach((x) => { const el = typeof x === "string" ? $(x) : x; if (el) el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveDay(false); } }); });
+    }
     document.querySelectorAll("[data-tk]").forEach((b) => b.onclick = () => teacherKeys({ key: b.dataset.tk, preventDefault() {} }));
     const putDuty = (label) => {
       const [date, p, tid] = state.selT.split("|");
@@ -3306,6 +3328,28 @@ ${text}`;
     document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("on", s.id === "tab-" + tab));
     RENDER[tab]();
   });
+  /* ---------- 新しい版の知らせ ---------- */
+  const BUILD = "2026-12-04 00:36:55";
+  let newShown = false;
+  async function checkVersion() {
+    if (newShown || !/^https?:$/.test(location.protocol)) return;
+    try {
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+      const v = (await r.json()).build;
+      if (!v || v === BUILD) return;
+      newShown = true;
+      const bar = document.createElement("div");
+      bar.className = "newver";
+      bar.innerHTML = `新しい版のアプリがあります。<button class="btn primary" id="nv-go">読み込み直す</button><span class="note">入れた内容は消えません</span><button class="btn mini" id="nv-x" title="あとで">×</button>`;
+      document.body.prepend(bar);
+      $("#nv-go").onclick = () => location.replace(`${location.pathname}?v=${encodeURIComponent(v)}${location.hash}`);
+      $("#nv-x").onclick = () => bar.remove();
+    } catch (e) { /* つながらないときは何もしない */ }
+  }
+  setTimeout(checkVersion, 2000);
+  setInterval(checkVersion, 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
+
   load();
   // つなぐ用のリンク（#daicho=台帳の URL）から開いたとき：まだその台帳につないでいなければ、URL を入れた「データ」を出す
   const linkUrl = () => {
