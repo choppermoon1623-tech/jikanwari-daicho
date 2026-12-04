@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>時間割台帳</title>
 <style>:root {
-  --ink: #1f2933; --sub: #616e7c; --line: #cbd2d9; --bg: #f5f7fa; --card: #fff;
-  --accent: #2563eb; --accent-soft: #e0ebff; --warn: #b45309; --warn-soft: #fff4e5;
+  --ink: #1d2725; --sub: #5d6a66; --line: #cfd6d1; --bg: #e9ece8; --card: #fff;
+  --accent: #24453b; --accent-soft: #e2ece7;
+  --chalk: #24453b; --chalk2: #2e5649; --chalk-ink: #f4f6f1; --rail: #a8865c; --surface: #f5f7f4; --warn: #b45309; --warn-soft: #fff4e5;
   --duty: #fde8d4; --meet: #dbeafe; --hol: #fdf2f8; --closed: #eef2f6; --ng: #dc2626;
 }
 * { box-sizing: border-box; }
@@ -136,7 +137,7 @@ table td.na { background: #f1f5f9; }
 .steps ol { margin: 6px 0 2px 1.4em; padding: 0; } .steps li { margin: 3px 0; } .steps li.ok { color: #15803d; } .steps li.ok .btn { opacity: .7; }
 /* クラスの行：Excel「作業」シートと同じ色（設定で変えられる） */
 table.wk tr.crow td.cls, table.wk tr.crow th.rowh { background-color: var(--cc, #fff); }
-table.wk tr.crow td.pick:hover { background-color: color-mix(in srgb, var(--cc, #fff) 70%, #1d4ed8); color: #fff; }
+table.wk tr.crow td.pick:hover { background-color: color-mix(in srgb, var(--cc, #fff) 62%, #24453b); color: #fff; }
 table.wk tr.crow.cend td, table.wk tr.crow.cend th { border-bottom: 3px solid #333; }
 
 /* 週計・累計：技家・技術・家庭を色で分ける */
@@ -186,6 +187,48 @@ table.sum td.dchg { background: #fff3b0 !important; font-weight: bold; }
 table.sum td sup { font-size: 9px; color: #b45309; margin-left: 1px; }
 table.sum tr.mfirst td { border-top: 2px solid #7b8794; }
 table.sum td.l small { color: var(--sub); }
+
+/* ===== 見た目：職員室の時間割ボード（自動で組むアプリとそろえる） ===== */
+body { font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; font-variant-numeric: tabular-nums; }
+.top { background: var(--chalk); color: var(--chalk-ink); border-bottom: 4px solid var(--rail); box-shadow: 0 1px 0 #7d6141, 0 6px 18px rgba(20,32,28,.16); padding: 0 16px; gap: 18px; align-items: stretch; }
+.top h1 { font-size: 18px; font-weight: 700; letter-spacing: .06em; align-self: center; padding: 10px 0; }
+#tabs { gap: 2px; align-items: flex-end; flex-wrap: wrap; padding-top: 8px; }
+#tabs button { background: transparent; color: rgba(244,246,241,.82); border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; padding: 7px 13px 8px; font-weight: 700; }
+#tabs button:hover { background: rgba(244,246,241,.10); color: #fff; }
+#tabs button.on { background: var(--bg); color: var(--chalk); border-color: transparent; position: relative; }
+#tabs button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: var(--bg); }
+#tabs button:focus-visible { outline: 2px solid #f2d58a; outline-offset: 1px; }
+.status { color: rgba(244,246,241,.75); align-self: center; }
+main { padding: 14px 18px 40px; }
+.bar select, .bar input, .bar button, .btn { border-color: var(--line); border-radius: 5px; box-shadow: 0 1px 0 var(--line); transition: background .14s, border-color .14s; }
+.bar button:hover, .btn:hover:not(:disabled) { background: var(--surface); border-color: #b6c1ba; }
+.btn.primary, .bar button.primary { background: var(--chalk); border-color: #1a352d; color: #fff; box-shadow: 0 1px 0 #1a352d; }
+.btn.primary:hover:not(:disabled) { background: var(--chalk2); }
+.bar select:focus, .bar input:focus, .btn:focus-visible, .bar button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(46,110,90,.32); border-color: var(--chalk); }
+.card { border-color: var(--line); border-radius: 6px; box-shadow: 0 1px 0 rgba(29,39,37,.05); }
+.wk-wrap { border-color: var(--line); border-radius: 6px; }
+table.wk .dayh { background: var(--chalk); color: var(--chalk-ink); border-color: var(--chalk); font-size: 13px; padding: 4px 3px; }
+table.wk .dayh.sep { border-left-color: rgba(244,246,241,.35); }
+table.wk th.dpick:hover { background: var(--chalk2); }
+table.wk th.dpick.sel { background: #f2d58a; color: var(--ink); }
+table.wk th.rowh { background: var(--surface); }
+table.wk thead tr:first-child th.rowh { background: var(--chalk); color: var(--chalk-ink); border-color: var(--chalk); }
+table.wk td.sel { background: #f2d58a !important; outline: 2.5px solid var(--chalk); }
+table.sum th { background: var(--surface); }
+table.sum tr.total td { background: var(--surface); }
+.toast { background: var(--chalk); border-bottom: 3px solid var(--rail); border-radius: 6px; }
+.edit { border-top: 3px solid #e0b84c; }
+.help > summary { background: #fff; border-color: var(--line); color: var(--sub); }
+.kchip kbd, .btn kbd { font-family: inherit; font-weight: 700; }
+.drop.over { border-color: var(--chalk); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+@media (max-width: 760px) {
+  .top { padding: 0 10px; gap: 0 12px; flex-wrap: wrap; align-items: center; }
+  .top h1 { padding: 8px 0 2px; }
+  .status { order: 2; margin-left: auto; font-size: 11px; }
+  #tabs { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-top: 4px; scrollbar-width: none; }
+  #tabs button { flex: none; padding: 6px 11px 7px; }
+}
 
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
@@ -3541,7 +3584,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 09:38:57";
+  const BUILD = "2026-12-04 10:09:49";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
