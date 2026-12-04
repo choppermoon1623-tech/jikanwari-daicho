@@ -59,6 +59,7 @@ table.sum tr.total td { font-weight: bold; background: #f8fafc; }
 table.sum tr.std td { color: var(--sub); }
 table.sum td.future { color: #9aa5b1; }
 table.sum td.low { color: var(--ng); }
+table.sum tr.std td.over { background: #d92020; color: #fff; font-weight: bold; }
 .seg { display: inline-block; margin: 6px 12px 6px 0; vertical-align: top; }
 .seg table.sum td { min-width: 34px; text-align: center; }
 .seg .btn { margin-top: 4px; }
@@ -234,6 +235,8 @@ table.sum tr.total td { background: var(--surface); }
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
   font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "BIZ UDGothic", "Yu Gothic UI", sans-serif; }
+/* 背景のグラフィックを切っていても色を印刷する（クラス色・先生の帯・黄色の変更など） */
+.page, .page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page table { border-collapse: collapse; table-layout: fixed; width: 100%; }
 .page td, .page th { border: 1px solid #000; border-width: .75pt; padding: 0; text-align: center; vertical-align: middle; overflow: hidden; }
 .page .note { font-size: 8pt; color: #555; }
@@ -373,6 +376,14 @@ table.sum tr.total td { background: var(--surface); }
 .tp-legend { margin-top: 1mm; font-size: 7pt; text-align: left; }
 .tp-legend span.tlg-chg, .tp-legend span.tlg-nop { display: inline-block; width: 3.2mm; height: 2.6mm; border: .4pt solid #666; vertical-align: -.4mm; margin-right: .8mm; background: #fff176; }
 .tp-legend span.tlg-nop { background: #d0d0d0; }
+
+/* クラスの行：週の表と同じクラス色（変わったコマ＝黄・授業なし＝灰・学級閉鎖・休みはそのまま） */
+.tp-t tr.r-cls th, .tp-t tr.r-cls td:not(.chg):not(.nop):not(.closed):not(.hol) { background: var(--cc, #fff); }
+
+/* 年間時数を超えた教科：割合を赤地に白、実施の数も赤字 */
+.tp-ann td.pct.over, .tp-ann tr.tot td.pct.over { background: #d92020 !important; color: #fff; }
+.tp-ann td.overn { color: #d92020; text-decoration: underline; }
+.tp-legend span.tlg-over { display: inline-block; padding: 0 .8mm; background: #d92020; color: #fff; font-weight: bold; font-size: 6pt; margin-right: .8mm; }
 </style>
 </head>
 <body>
@@ -2091,7 +2102,7 @@ ${text}`;
       <tr class="r-ev"><th>行事等</th>${dates.map((d) => `<td colspan="6" class="sep">${evBoth(db.days[d])}</td>`).join("")}</tr>
       <tr class="r-p"><th>時間</th>${dates.map(() => [1, 2, 3, 4, 5, 6].map((p) => `<td class="${p === 1 ? "sep" : ""}">${p}</td>`).join("")).join("")}</tr>`;
     const classRow = (c) => {
-      let r = `<tr class="r-cls"><th>${esc(c.name)}</th>`;
+      let r = `<tr class="r-cls" style="--cc:${J.classLook(db, classes.indexOf(c)).color}"><th>${esc(c.name)}</th>`;
       for (const d of dates) {
         const day = db.days[d] || {};
         if (day.holiday) { r += c === classes[0] ? `<td colspan="6" rowspan="${classes.length + 1}" class="sep hol">${esc(day.holiday)}</td>` : ""; continue; }
@@ -2144,6 +2155,7 @@ ${text}`;
     }
     h += `</table>`;
     // 年間時数と実施割合（通常／わかば）
+    let nOver = 0;
     const annual = (list, title) => {
       const sl = [...new Set(list.flatMap((c) => Object.keys(db.masters.stdHours[c.id] || {})))].filter((s) => s !== "計");
       // Excel の「集計」シートと同じ色：クラスの色で 見出し・年間時数・計 を塗る（3A の灰色だけは Excel どおり薄い緑）
@@ -2160,7 +2172,9 @@ ${text}`;
           const st = s === "計" ? Object.entries(std).filter(([k]) => !["技術", "家庭", "計"].includes(k)).reduce((a, [, v]) => a + (+v || 0), 0) : std[s];
           const done = s === "計" ? cum[c.id]["総時数"] : (cum[c.id][s] || 0);
           const b1 = sub ? "" : bg(c), b2 = tot ? bg(c) : "";
-          t += st ? `<td ${b1}>${st}</td><td ${b2}>${done}</td><td class="pct" ${b2}>${((r) => (r >= 100 ? r.toFixed(0) : r.toFixed(1)))(done / st * 100)}%</td>` : `<td class="none" ${b1}></td><td class="none"></td><td class="none"></td>`;
+          const r = done / st * 100, over = r > 100;   // 100% を超えた教科は赤地に白で目立たせる
+          if (st && over) nOver++;
+          t += st ? `<td ${b1}>${st}</td><td class="${over ? "overn" : ""}" ${b2}>${done}</td><td class="pct ${over ? "over" : ""}" ${over ? "" : b2}>${r >= 100 ? r.toFixed(0) : r.toFixed(1)}%</td>` : `<td class="none" ${b1}></td><td class="none"></td><td class="none"></td>`;
         }
         t += "</tr>";
       }
@@ -2169,6 +2183,7 @@ ${text}`;
     h += `<div class="tp-ann-wrap">${annual(normal, "通常学級")}${special.length ? annual(special, "わかば") : ""}</div>`;
     const notes = [];
     if (nChg || nDiff) notes.push(`<span class="tlg-chg"></span>最初に配った時間割から変わったコマ（週計の小さい数字はその増減）`);
+    if (nOver) notes.push(`<span class="tlg-over">100%</span>年間時数を超えた教科`);
     if (dates.some((d) => [1, 2, 3, 4, 5, 6].some((p) => J.offPeriod(db, d, p)))) notes.push(`<span class="tlg-nop"></span>授業のない時間`);
     if (J.weekParts(db, monday).length > 1) notes.push(`月をまたぐ週なので、週計は月ごとに分けています（累計は${md(last)}まで）`);
     if (notes.length) h += `<div class="tp-legend">${notes.join("　")}</div>`;
@@ -3211,10 +3226,11 @@ ${text}`;
       }).join("")}</tr>`;
     }
     const std = DB.masters.stdHours[c.id] || {};
+    const pctTd = (r) => (r > 100 ? `<td class="over" title="年間時数を超えています">${r.toFixed(1)}%</td>` : `<td>${r.toFixed(1)}%</td>`);
     const stdTotal = std["計"] || Object.entries(std).filter(([k]) => !["技術", "家庭", "計"].includes(k)).reduce((a, [, v]) => a + (+v || 0), 0);
     h += `<tr class="total"><td class="l">累計</td>${[...subs, "総時数", "行事"].map((s) => `<td>${tot[s] || 0}</td>`).join("")}</tr>`;
     h += `<tr class="std"><td class="l">年間時数</td>${subs.map((s) => `<td>${std[s] ?? ""}</td>`).join("")}<td>${stdTotal}</td><td></td></tr>`;
-    h += `<tr class="std"><td class="l">実施割合</td>${subs.map((s) => std[s] ? `<td>${((tot[s] || 0) / std[s] * 100).toFixed(1)}%</td>` : "<td></td>").join("")}<td>${((tot["総時数"] || 0) / (stdTotal || 1) * 100).toFixed(1)}%</td><td></td></tr>`;
+    h += `<tr class="std"><td class="l">実施割合</td>${subs.map((s) => std[s] ? pctTd((tot[s] || 0) / std[s] * 100) : "<td></td>").join("")}${pctTd((tot["総時数"] || 0) / (stdTotal || 1) * 100)}<td></td></tr>`;
     h += `</table></div><p class="note">技家＝技術＋家庭。総時数は行事を除く（Excel の月別集計と同じ数え方）。</p>`;
     sec.innerHTML = h;
     sec.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { state.sumCls = b.dataset.c; renderSummary(); });
@@ -3584,7 +3600,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 10:09:49";
+  const BUILD = "2026-12-04 21:42:49";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
