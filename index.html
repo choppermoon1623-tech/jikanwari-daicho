@@ -231,6 +231,10 @@ table.sum tr.total td { background: var(--surface); }
   #tabs button { flex: none; padding: 6px 11px 7px; }
 }
 
+/* 生徒用印刷の枚数 */
+.pr-copies label.pr-c { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.pr-copies input.pr-n { width: 3.6em; padding: 2px 4px; }
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -243,6 +247,8 @@ table.sum tr.total td { background: var(--surface); }
 @media screen {
   #print-root { display: flex; flex-wrap: wrap; gap: 16px; }
   #print-root .page { box-shadow: 0 1px 6px rgba(0,0,0,.25); zoom: var(--pv-zoom, .62); }
+  #print-root .page.dup { display: none; }
+  #print-root .page.stu[data-n]::after { content: "×" attr(data-n) "枚"; position: absolute; top: 2mm; right: 2mm; background: #24453b; color: #fff; font-size: 14pt; font-weight: bold; padding: 1mm 3mm; border-radius: 2mm; }
 }
 @media print {
   body { background: #fff; }
@@ -2056,13 +2062,15 @@ ${text}`;
   }
 
   /* ---------- 生徒用（1クラス1枚） ---------- */
-  function studentPages(db, monday, classIds) {
+  /** copies：{クラス: 枚数}。2枚目からは同じページを繰り返す（画面では隠し、1枚目に「×枚数」を出す） */
+  function studentPages(db, monday, classIds, copies) {
     const w = db.weeks[monday] || {};
     const dates = J.datesOfWeek(db, monday);
     let h = "";
     for (const id of classIds) {
-      const c = J.classById(db, id);
-      h += `<div class="page stu"><div class="stu-head">${esc(reiwa(db))}　${esc(J.wl(w.label))}${esc(revText(w))}</div>
+      const c = J.classById(db, id), n = Math.max(1, Math.min(60, Math.floor(+(copies || {})[id] || 1)));
+      const start = h.length;
+      h += `<div class="page stu" ${n > 1 ? `data-n="${n}"` : ""}><div class="stu-head">${esc(reiwa(db))}　${esc(J.wl(w.label))}${esc(revText(w))}</div>
         <div class="stu-title">${esc(printName(db, c))}　時間割</div>
         <table class="stu-t"><colgroup><col class="c0">${dates.map(() => "<col>").join("")}</colgroup>
         <tr><td class="diag" rowspan="2"></td>${dates.map((d) => `<td class="date">${md(d)}</td>`).join("")}</tr>
@@ -2083,6 +2091,8 @@ ${text}`;
         h += `</tr>`;
       }
       h += `</table></div>`;
+      const one = h.slice(start).replace(/^<div class="page stu"[^>]*>/, `<div class="page stu dup">`);
+      for (let i = 1; i < n; i++) h += one;
     }
     return h;
   }
@@ -2273,7 +2283,7 @@ ${text}`;
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let DB = null;
   const state = { week: null, sumCls: null, asOf: J.today(), repMonth: null, sel: [], selT: null, selDay: null, paste: null, histQ: "",
-    printKind: "teacher", printDate: null, printClasses: null };
+    printKind: "teacher", printDate: null, printClasses: null, printCopies: {} };
   const user = () => localStorage.getItem(LS_USER) || "本人";
   const SYNC = window.JKSync.create({
     getDB: () => DB, setDB: (d) => { DB = J.upgrade(d); }, save: () => { try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) {} },
@@ -3132,15 +3142,24 @@ ${text}`;
       <label>表示 <input type="range" id="pr-zoom" min="0.35" max="1" step="0.05" value="${state.zoom || 0.62}"></label></div>`;
     if (k === "teacher") h += `<div class="bar no-print"><label class="grow">ひとこと欄 <input id="pr-foot" value="${esc(w?.footer || "")}" placeholder="例：12月に入り、ぐっと寒くなりましたね…"></label>
       <button class="btn" id="pr-pub">配布した版として控える</button><span class="note">いまの版：${w?.pubRev ? (w.pubRev === 1 ? "初版" : "改訂版" + (w.pubRev - 1)) + "（" + esc((w.pubAt || "").replace("T", " ").slice(0, 16)) + "）" : "まだ控えていません"}。控えると、この後の変更が「変更のお知らせ」で黄色になり、次に控えると「改訂版」と印刷されます。</span></div>`;
-    if (k === "student") h += `<div class="bar no-print"><span>クラス</span>${DB.masters.classes.map((c) => `<label><input type="checkbox" class="pr-cls" value="${c.id}" ${state.printClasses.includes(c.id) ? "checked" : ""}>${esc(c.name)}</label>`).join("")}</div>`;
+    if (k === "student") {
+      const cp = state.printCopies, nOf = (id) => Math.max(1, +cp[id] || 1);
+      const total = state.printClasses.reduce((a, id) => a + nOf(id), 0), noCount = DB.masters.classes.filter((c) => !(+c.count > 0)).map((c) => c.name);
+      h += `<div class="bar no-print pr-copies"><span>クラス</span>${DB.masters.classes.map((c) => `<label class="pr-c"><input type="checkbox" class="pr-cls" value="${c.id}" ${state.printClasses.includes(c.id) ? "checked" : ""}>${esc(c.name)}<input type="number" class="pr-n" data-c="${c.id}" min="1" max="60" value="${nOf(c.id)}" title="${esc(c.name)} の枚数">枚</label>`).join("")}</div>
+        <div class="bar no-print"><span>枚数</span><button class="btn" id="pr-one">1枚ずつ</button><button class="btn" id="pr-all">人数分</button>
+        <span class="note">合計 <b>${total}</b> 枚。${noCount.length ? `人数は設定タブの「クラス」で入れます（まだ：${esc(noCount.join("・"))}）。` : "人数分は設定タブの「クラス」の人数です。"}2枚目からは画面に出さず、印刷のときだけ増えます。</span></div>`;
+    }
     if (k === "notice") h += `<div class="bar no-print"><span>日</span>${dates.map((d) => `<button class="btn ${d === state.printDate ? "primary" : ""}" data-pd="${d}">${md(d)}（${J.dowOf(d)}）</button>`).join("")}</div>`;
     const P = window.JKP;
-    const body = k === "teacher" ? P.teacherPage(DB, mon) : k === "student" ? P.studentPages(DB, mon, state.printClasses) : P.changeNotice(DB, state.printDate);
+    const body = k === "teacher" ? P.teacherPage(DB, mon) : k === "student" ? P.studentPages(DB, mon, state.printClasses, state.printCopies) : P.changeNotice(DB, state.printDate);
     h += `<div id="print-root" style="--pv-zoom:${state.zoom || 0.62}">${body}</div>`;
     sec.innerHTML = h;
     $("#pr-wk").onchange = (e) => { state.week = e.target.value; renderPrint(); };
     sec.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { state.printKind = b.dataset.pk; renderPrint(); });
     sec.querySelectorAll("[data-pd]").forEach((b) => b.onclick = () => { state.printDate = b.dataset.pd; renderPrint(); });
+    sec.querySelectorAll(".pr-n").forEach((x) => x.onchange = () => { state.printCopies[x.dataset.c] = Math.max(1, Math.min(60, Math.floor(+x.value) || 1)); renderPrint(); });
+    if ($("#pr-one")) $("#pr-one").onclick = () => { state.printCopies = {}; renderPrint(); };
+    if ($("#pr-all")) $("#pr-all").onclick = () => { state.printCopies = Object.fromEntries(DB.masters.classes.filter((c) => +c.count > 0).map((c) => [c.id, Math.min(60, +c.count)])); renderPrint(); };
     sec.querySelectorAll(".pr-cls").forEach((x) => x.onchange = () => { state.printClasses = [...sec.querySelectorAll(".pr-cls:checked")].map((y) => y.value); renderPrint(); });
     $("#pr-zoom").oninput = (e) => { state.zoom = +e.target.value; $("#print-root").style.setProperty("--pv-zoom", state.zoom); };
     $("#pr-go").onclick = () => window.print();
@@ -3383,12 +3402,13 @@ ${text}`;
     // クラス
     const normals = D.classes.filter((c) => c.kind === "通常");
     h += `<div class="card"><b>クラス</b> <span class="note">特支の「交流先」は、なぞるコマ（わかば）の元になる通常級です。</span>
-      <table class="sum mt"><tr><th>記号</th><th>表の名前</th><th>印刷の名前</th><th>種類</th><th>交流先</th><th>色</th><th></th></tr>`;
+      <table class="sum mt"><tr><th>記号</th><th>表の名前</th><th>印刷の名前</th><th>種類</th><th>交流先</th><th>色</th><th>人数</th><th></th></tr>`;
     D.classes.forEach((c, i) => {
       h += `<tr><td>${esc(c.id)}</td><td><input data-cf="name" data-i="${i}" value="${esc(c.name)}" size="6"></td><td><input data-cf="print" data-i="${i}" value="${esc(c.print || "")}" size="10"></td>
         <td><select data-cf="kind" data-i="${i}">${["通常", "特支"].map((k) => `<option ${c.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></td>
         <td>${c.kind === "通常" ? "" : `<select data-cf="base" data-i="${i}"><option value="">なし</option>${normals.map((n) => `<option value="${n.id}" ${c.base === n.id ? "selected" : ""}>${esc(n.name)}</option>`).join("")}</select>`}</td>
         <td><input type="color" data-cf="color" data-i="${i}" value="${esc(J.classLook({ masters: D }, i).color)}" title="週の表のクラスの行の色"></td>
+        <td><input type="number" data-cf="count" data-i="${i}" min="0" max="60" value="${esc(c.count || "")}" style="width:4.5em" title="生徒用の時間割を「人数分」印刷するときの枚数"></td>
         <td>${usedC.has(c.id) ? `<span class="note">使用中</span>` : `<button class="btn mini" data-cdel="${i}">消す</button>`}</td></tr>`;
     });
     h += `</table><button class="btn" id="ms-cadd">クラスを足す</button></div>`;
@@ -3438,7 +3458,8 @@ ${text}`;
       const n = Math.max(0, ...D.teachers.map((t) => +String(t.id).replace(/\D/g, "") || 0)) + 1;
       D.teachers.push({ id: "t" + String(n).padStart(2, "0"), name, order: D.teachers.length + 1, active: true, color: J.TEACHER_COLORS[D.teachers.length % J.TEACHER_COLORS.length], group: D.teachers.at(-1)?.group ?? 1 }); re();
     };
-    sec.querySelectorAll("[data-cf]").forEach((el) => el.onchange = () => { const c = D.classes[+el.dataset.i], f = el.dataset.cf; c[f] = f === "base" ? el.value || null : el.value.trim(); if (f === "kind" && c.kind === "通常") c.base = null; re(); });
+    sec.querySelectorAll("[data-cf]").forEach((el) => el.onchange = () => { const c = D.classes[+el.dataset.i], f = el.dataset.cf; if (f === "count") { const n = Math.floor(+el.value); if (n > 0) c.count = Math.min(60, n); else delete c.count; re(); return; }
+      c[f] = f === "base" ? el.value || null : el.value.trim(); if (f === "kind" && c.kind === "通常") c.base = null; re(); });
     sec.querySelectorAll("[data-cdel]").forEach((b) => b.onclick = () => { const c = D.classes[+b.dataset.cdel]; if (!confirm(`${c.name} を消しますか？`)) return; D.classes.splice(+b.dataset.cdel, 1); D.assign = D.assign.filter((a) => a.cls !== c.id); delete D.stdHours[c.id]; re(); });
     $("#ms-cadd").onclick = () => {
       const id = (prompt("クラスの記号（例：3B、わ3B）。あとから変えられません") || "").normalize("NFKC").trim(); if (!id) return;
@@ -3600,7 +3621,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 21:49:55";
+  const BUILD = "2026-12-04 21:53:41";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
