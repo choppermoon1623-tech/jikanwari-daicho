@@ -11,7 +11,7 @@
   --duty: #fde8d4; --meet: #dbeafe; --hol: #fdf2f8; --closed: #eef2f6; --ng: #dc2626;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; }
+body { margin: 0; font-family: "UD Digi Kyokasho NP", "UD デジタル 教科書体 NP", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; }
 .top { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .top h1 { font-size: 18px; margin: 0; white-space: nowrap; }
 #tabs { display: flex; gap: 4px; }
@@ -190,7 +190,9 @@ table.sum tr.mfirst td { border-top: 2px solid #7b8794; }
 table.sum td.l small { color: var(--sub); }
 
 /* ===== 見た目：職員室の時間割ボード（自動で組むアプリとそろえる） ===== */
-body { font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; font-variant-numeric: tabular-nums; }
+body { font-family: "UD Digi Kyokasho NP", "UD デジタル 教科書体 NP", "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; }
+/* 教科書体の等幅数字は字間が空きすぎるので、そろえたい集計の表だけ等幅にする */
+table.sum td { font-variant-numeric: tabular-nums; }
 .top { background: var(--chalk); color: var(--chalk-ink); border-bottom: 4px solid var(--rail); box-shadow: 0 1px 0 #7d6141, 0 6px 18px rgba(20,32,28,.16); padding: 0 16px; gap: 18px; align-items: stretch; }
 .top h1 { font-size: 18px; font-weight: 700; letter-spacing: .06em; align-self: center; padding: 10px 0; }
 #tabs { gap: 2px; align-items: flex-end; flex-wrap: wrap; padding-top: 8px; }
@@ -238,7 +240,7 @@ table.sum tr.total td { background: var(--surface); }
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
-  font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "BIZ UDGothic", "Yu Gothic UI", sans-serif; }
+  font-family: "UD Digi Kyokasho NP", "UD デジタル 教科書体 NP", "BIZ UDPGothic", "BIZ UDPゴシック", "BIZ UDGothic", "Yu Gothic UI", sans-serif; }
 /* 背景のグラフィックを切っていても色を印刷する（クラス色・先生の帯・黄色の変更など） */
 .page, .page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page table { border-collapse: collapse; table-layout: fixed; width: 100%; }
@@ -3621,7 +3623,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 21:53:41";
+  const BUILD = "2026-12-04 21:59:18";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
