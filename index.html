@@ -176,6 +176,16 @@ table.wk th.tev-h { color: #6d28d9; font-size: 11px; white-space: nowrap; }
 table.wk td.tev { color: #6d28d9; height: 22px; background: #faf7ff; }
 table.wk td.tev.evpick:hover { background: #f1eaff; }
 .tev-l { color: #6d28d9; }
+/* 授業なしの時間（時限の数字で切りかえ） */
+table.wk th.ppick { cursor: pointer; } table.wk th.ppick:hover { background: var(--accent-soft); outline: 1px dashed var(--accent); }
+table.wk th.pp.nop { background: #9ca3af; color: #fff; text-decoration: line-through; }
+table.wk td.nop, table.wk tr.tch td.nop:not(.duty):not(.meet) { background: repeating-linear-gradient(135deg, #e5e7eb 0 6px, #d1d5db 6px 12px) !important; color: #9ca3af; }
+table.wk td.nop s { font-size: 10px; }
+.lg-nop { background: repeating-linear-gradient(135deg, #e5e7eb 0 4px, #d1d5db 4px 8px); }
+table.sum td.dchg { background: #fff3b0 !important; font-weight: bold; }
+table.sum td sup { font-size: 9px; color: #b45309; margin-left: 1px; }
+table.sum tr.mfirst td { border-top: 2px solid #7b8794; }
+table.sum td.l small { color: var(--sub); }
 
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
@@ -306,6 +316,20 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
 
 /* 先生のみの行事：先生用・変更のお知らせだけに出る */
 .tev { color: #5b21b6; font-weight: normal; }
+
+/* 授業のない時間（5時間・4時間の日）は灰色。変わったコマ（最初に配った形から）は黄色 */
+.stu-t td.nop { background: #d9d9d9; }
+.tp-t td.nop, .tp-t tr.r-t td.nop:not(.duty):not(.meet):not(.other) { background: #d0d0d0 !important; }
+.tp-t tr.r-cls td.chg { background: #fff176; font-weight: bold; }
+.cn-t td.nop { background: #d0d0d0; }
+.tp-sum td.chg { background: #fff176; font-weight: bold; }
+.tp-sum td sup { font-size: 4.8pt; line-height: 0; vertical-align: 2pt; margin-left: .2mm; }
+.tp-sum td.nocum { color: #999; }
+.tp-sum td.mlab { font-size: 6pt; white-space: nowrap; }
+.tp-sum tr.mfirst td { border-top: 1pt solid #000; }
+.tp-legend { margin-top: 1mm; font-size: 7pt; text-align: left; }
+.tp-legend span.tlg-chg, .tp-legend span.tlg-nop { display: inline-block; width: 3.2mm; height: 2.6mm; border: .4pt solid #666; vertical-align: -.4mm; margin-right: .8mm; background: #fff176; }
+.tp-legend span.tlg-nop { background: #d0d0d0; }
 </style>
 </head>
 <body>
@@ -449,7 +473,13 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
     return !!(d && (d.holiday || (cls && d.closed && d.closed[cls])));
   }
 
-  const api = { offDay,  SUB_ALIAS, subjectOf, parseSlotInput, DOW, COUNT_SUBS, SPECIAL_SUBS, slotKey, parseKey, toDate, fmt, addDays, dowOf, mondayOf, monthEnd, today,
+  /** その日の p 限が「授業なし」か（日によって5時間・4時間の日。days[date].periods の 0） */
+  function offPeriod(db, date, p) {
+    const d = db.days && db.days[date];
+    return !!(d && Array.isArray(d.periods) && d.periods.length === 6 && !d.periods[p - 1]);
+  }
+
+  const api = { offDay, offPeriod,  SUB_ALIAS, subjectOf, parseSlotInput, DOW, COUNT_SUBS, SPECIAL_SUBS, slotKey, parseKey, toDate, fmt, addDays, dowOf, mondayOf, monthEnd, today,
     datesOfWeek, weekList, classIds, classById, teacherName, assignOf, emptyDB, validateDB, teacherLook, TEACHER_COLORS, classLook, CLASS_COLORS, wl };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
@@ -469,6 +499,7 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
       const date = k.slice(0, i1);
       if (date < from || date > to) continue;
       if (M.offDay(db, date, cls)) continue;   // 休み・学級閉鎖の日は授業なし
+      if (M.offPeriod(db, date, +k.slice(i2 + 1))) continue;   // 授業なしの時間（5時間の日の6限など）
       const sub = db.slots[k].sub;
       if (sub) c[sub] = (c[sub] || 0) + 1;
     }
@@ -519,7 +550,30 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
   }
   const toTSV = (values) => values.join("\t");
 
-  const api = { countRange, fiscalMonths, monthRange, monthly, cumulative, weekly, reportSegments, toTSV };
+  /** 週を月ごとに分けた範囲 [{y, m, from, to}]。月をまたがない週は1つ */
+  function weekParts(db, monday) {
+    const parts = [];
+    for (const d of M.datesOfWeek(db, monday)) {
+      const y = +d.slice(0, 4), m = +d.slice(5, 7), last = parts[parts.length - 1];
+      if (last && last.m === m) last.to = d; else parts.push({ y, m, from: d, to: d });
+    }
+    return parts;
+  }
+
+  /**
+   * 週計・累計の行。月をまたぐ週は月ごとに分ける（label＝「11月分」、累計は最後の行だけ）。
+   * base（最初に配った形の db）を渡すと、週計の増減 diff(教科) も返す
+   */
+  function weekSumRows(db, cls, monday, base) {
+    const parts = weekParts(db, monday);
+    return parts.map((pt, i) => {
+      const wk = countRange(db, cls, pt.from, pt.to), b = base ? countRange(base, cls, pt.from, pt.to) : null;
+      return { label: parts.length > 1 ? `${pt.m}月分` : "", m: pt.m, wk, cum: i === parts.length - 1 ? cumulative(db, cls, pt.to) : null,
+        diff: (s) => (b ? (wk[s] || 0) - (b[s] || 0) : 0) };
+    });
+  }
+
+  const api = { weekSumRows, weekParts, countRange, fiscalMonths, monthRange, monthly, cumulative, weekly, reportSegments, toTSV };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -550,6 +604,7 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
           const s = db.slots[M.slotKey(date, c.id, p)];
           if (!s || !s.sub || s.sub === "行事") continue;
           if (M.offDay(db, date, c.id)) continue;   // 休み・学級閉鎖は授業なし
+          if (M.offPeriod(db, date, p)) continue;   // 授業なしの時間
           for (const tid of teachersOf(db, date, c.id, p)) {
             const g = (grid[tid] = grid[tid] || {});
             const cell = (g[`${date}|${p}`] = g[`${date}|${p}`] || { classes: [], subs: [], shows: [] });
@@ -882,6 +937,30 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
     return { slots, duties, day, snap: snap || null };
   }
 
+  /**
+   * 時数確認用の「元」：その週を最初に配った形（配布版の控えの初版。控えが無ければ Excel から取り込んだ形＝変える前）。
+   * 返すのは、その週のコマと日の情報だけを元に戻した db の写し。配っていない週は null
+   */
+  function firstBaseDB(db, monday) {
+    const w = db.weeks[monday];
+    if (!w || !(w.status === "final" || w.status === "shared" || (w.pubRev || 0) > 0)) return null;
+    const dates = M.datesOfWeek(db, monday), inWeek = (k) => dates.includes(k.slice(0, 10));
+    const out = Object.assign({}, db, { slots: Object.assign({}, db.slots), days: Object.assign({}, db.days) });
+    const snap = Object.values(db.snaps || {}).filter((s) => s.week === monday).sort((a, b) => a.pubRev - b.pubRev)[0];
+    if (snap) {
+      for (const k in out.slots) if (inWeek(k)) delete out.slots[k];
+      Object.assign(out.slots, snap.slots || {});
+      for (const d of dates) if (snap.days && snap.days[d]) out.days[d] = snap.days[d];
+    } else {
+      for (const d of dates) {
+        const b = baselineOf(db, d);
+        for (const [k, v] of Object.entries(b.slots)) { if (v) out.slots[k] = v; else delete out.slots[k]; }
+        if (b.day) out.days[d] = b.day;
+      }
+    }
+    return out;
+  }
+
   function undoneMap(db) { const m = {}; for (const e of db.log || []) if (e.type === "undo" && e.ref) m[e.ref] = e.batch; return m; }
   /** 履歴を batch ごとにまとめる（新しい順） */
   function batches(db) {
@@ -970,7 +1049,7 @@ table.wk td.tev.evpick:hover { background: #f1eaff; }
     return n;
   }
 
-  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, baselineOf, undoBatch, batches, changedKeys, needsReason };
+  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, baselineOf, firstBaseDB, undoBatch, batches, changedKeys, needsReason };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -1941,11 +2020,12 @@ ${text}`;
           const day = db.days[d] || {};
           if (day.holiday) { h += p === 1 ? `<td class="hol" rowspan="12">${tate(day.holiday)}</td>` : ""; continue; }
           if (day.closed?.[id]) { h += p === 1 ? `<td class="hol closed" rowspan="12">${tate(day.closed[id] === "要確認" ? "休み" : day.closed[id])}</td>` : ""; continue; }
+          if (J.offPeriod(db, d, p)) { h += `<td class="sub nop"></td>`; continue; }
           const t = shown(db.slots[J.slotKey(d, id, p)]);
           h += `<td class="sub ${t.length > 2 ? "long" : ""}">${esc(t)}</td>`;
         }
         h += `</tr><tr class="memo-r">`;
-        for (const d of dates) if (!J.offDay(db, d, id)) h += `<td></td>`;
+        for (const d of dates) if (!J.offDay(db, d, id)) h += `<td class="${J.offPeriod(db, d, p) ? "nop" : ""}"></td>`;
         h += `</tr>`;
       }
       h += `</table></div>`;
@@ -1958,6 +2038,8 @@ ${text}`;
     const w = db.weeks[monday] || {};
     const dates = J.datesOfWeek(db, monday);
     const grid = J.teacherGrid(db, monday);
+    const base = J.firstBaseDB(db, monday);   // 最初に配った形（時数確認用：変わったコマを黄色に）
+    let nChg = 0;
     const classes = db.masters.classes, normal = classes.filter((c) => c.kind === "通常"), special = classes.filter((c) => c.kind !== "通常");
     let h = `<div class="page tp"><div class="tp-title">${esc(reiwa(db))}　${esc(J.wl(w.label))}<span class="rev">${esc(revText(w))}</span></div>
       <table class="tp-t"><colgroup><col class="c0">${dates.map(() => "<col><col><col><col><col><col>").join("")}</colgroup>
@@ -1971,7 +2053,14 @@ ${text}`;
         const day = db.days[d] || {};
         if (day.holiday) { r += c === classes[0] ? `<td colspan="6" rowspan="${classes.length + 1}" class="sep hol">${esc(day.holiday)}</td>` : ""; continue; }
         if (day.closed?.[c.id]) { r += `<td colspan="6" class="sep closed">${esc(day.closed[c.id] === "要確認" ? "" : day.closed[c.id])}</td>`; continue; }
-        for (let p = 1; p <= 6; p++) { const t = shown(db.slots[J.slotKey(d, c.id, p)]) || ""; r += `<td class="${p === 1 ? "sep" : ""} ${t.length > 2 ? "s3" : ""}">${tate(t.slice(0, 3))}</td>`; }
+        for (let p = 1; p <= 6; p++) {
+          const k = J.slotKey(d, c.id, p), off = J.offPeriod(db, d, p), now = off ? null : db.slots[k];
+          const t = shown(now) || "";
+          let chg = false;
+          if (base) { const was = J.offDay(base, d, c.id) || J.offPeriod(base, d, p) ? null : base.slots[k]; chg = shown(now) !== shown(was) || (now?.sub || "") !== (was?.sub || ""); }
+          if (chg) nChg++;
+          r += `<td class="${p === 1 ? "sep" : ""} ${t.length > 2 ? "s3" : ""} ${off ? "nop" : ""} ${chg ? "chg" : ""}">${tate(t.slice(0, 3))}</td>`;
+        }
       }
       return r + "</tr>";
     };
@@ -1990,20 +2079,25 @@ ${text}`;
           else if (cell?.classes.length) { const n = shortCls(db, cell.classes); txt = `<b class="${n.length > 2 ? "s" : ""}">${esc(n)}</b><br><span class="${(cell.shows[0] || "").length > 2 ? "s" : ""}">${esc(cell.shows[0] || "")}</span>`; }
           else if (cell?.duty) { txt = dutyShort(cell.duty.label); cls += cell.duty.kind === "別室" ? " duty" : cell.duty.kind === "部会" ? " meet" : " other"; }
           if (cell?.absent) cls += " absent";
+          if (J.offPeriod(db, d, p)) cls += " nop";
           h += `<td class="${cls}">${txt}</td>`;
         }
       }
       h += "</tr>";
     });
     h += `</table>`;
-    // 週計・累計（通常学級）
+    // 週計・累計（通常学級）。月をまたぐ週は月ごとに2段、最初に配った形から増減した週計は黄色に小さく ±
     const last = dates[dates.length - 1];
     const subs = [...J.COUNT_SUBS, "行事", "総時数"];
+    let nDiff = 0;
+    const wkCell = (row, s) => { const v = row.wk[s] || 0, df = row.diff(s); if (df) nDiff++; return df ? `<td class="chg">${v}<sup>${df > 0 ? "+" : "−"}${Math.abs(df)}</sup></td>` : `<td>${v}</td>`; };
     h += `<table class="tp-sum"><tr><th rowspan="2" class="lab">週計・<br>累計</th><th></th>${subs.map((s) => `<th colspan="2">${s}</th>`).join("")}</tr>
       <tr><th></th>${subs.map(() => "<th>週計</th><th>累計</th>").join("")}</tr>`;
     for (const c of normal) {
-      const wk = J.weekly(db, c.id, monday), cu = J.cumulative(db, c.id, last);
-      h += `<tr><td></td><td>${esc(c.name)}</td>${subs.map((s) => `<td>${wk[s] || 0}</td><td>${cu[s] || 0}</td>`).join("")}</tr>`;
+      const rows = J.weekSumRows(db, c.id, monday, base);
+      rows.forEach((row, i) => {
+        h += `<tr class="${rows.length > 1 && i === 0 ? "mfirst" : ""}"><td class="mlab">${esc(row.label)}</td><td>${esc(c.name)}</td>${subs.map((s) => wkCell(row, s) + (row.cum ? `<td>${row.cum[s] || 0}</td>` : `<td class="nocum">–</td>`)).join("")}</tr>`;
+      });
     }
     h += `</table>`;
     // 年間時数と実施割合（通常／わかば）
@@ -2030,6 +2124,11 @@ ${text}`;
       return t + "</table>";
     };
     h += `<div class="tp-ann-wrap">${annual(normal, "通常学級")}${special.length ? annual(special, "わかば") : ""}</div>`;
+    const notes = [];
+    if (nChg || nDiff) notes.push(`<span class="tlg-chg"></span>最初に配った時間割から変わったコマ（週計の小さい数字はその増減）`);
+    if (dates.some((d) => [1, 2, 3, 4, 5, 6].some((p) => J.offPeriod(db, d, p)))) notes.push(`<span class="tlg-nop"></span>授業のない時間`);
+    if (J.weekParts(db, monday).length > 1) notes.push(`月をまたぐ週なので、週計は月ごとに分けています（累計は${md(last)}まで）`);
+    if (notes.length) h += `<div class="tp-legend">${notes.join("　")}</div>`;
     h += `<div class="tp-foot">${esc(w.footer || "")}</div>`;
     return h + `</div>`;
   }
@@ -2042,6 +2141,7 @@ ${text}`;
     for (const c of Object.keys(x.closed || {})) if (!(a.closed || {})[c]) parts.push(`${name(c)} 授業再開`);
     if ((a.holiday || "") !== (x.holiday || "")) parts.push(a.holiday ? `休み（${a.holiday}）` : "休みを取り消し");
     if ((a.events || "") !== (x.events || "")) parts.push("行事");
+    if (JSON.stringify(a.periods || []) !== JSON.stringify(x.periods || [])) parts.push(`${(a.periods || [1, 1, 1, 1, 1, 1]).filter(Boolean).length}時間の日に`);
     if ((a.tevents || "") !== (x.tevents || "")) parts.push("先生の行事");
     return parts.join("・");
   }
@@ -2070,10 +2170,10 @@ ${text}`;
         h += `<td colspan="6" class="closed ${chg ? "chg" : ""}">${esc(day.closed?.[c.id] || day.holiday || "")}</td></tr>`; continue;
       }
       for (let p = 1; p <= 6; p++) {
-        const k = J.slotKey(date, c.id, p), now = db.slots[k], was = wasOff ? null : dbBase.slots[k];
+        const off = J.offPeriod(db, date, p), k = J.slotKey(date, c.id, p), now = off ? null : db.slots[k], was = wasOff || J.offPeriod(dbBase, date, p) ? null : dbBase.slots[k];
         const chg = shown(now) !== shown(was) || (now?.sub || "") !== (was?.sub || "");
         if (chg) nChg++;
-        h += `<td class="${chg ? "chg" : ""}">${esc(shown(now))}${chg && was ? `<small>← ${esc(shown(was))}</small>` : ""}</td>`;
+        h += `<td class="${chg ? "chg" : ""} ${off ? "nop" : ""}">${esc(shown(now))}${chg && was ? `<small>← ${esc(shown(was))}</small>` : ""}</td>`;
       }
       h += "</tr>";
     }
@@ -2245,8 +2345,11 @@ ${text}`;
     for (const d of dates) h += `<td class="ev sep ${owner ? "evpick" : ""} ${state.selDay === d && state.dayField !== "tev" ? "sel" : ""}" colspan="6" data-day="${d}" data-f="ev" title="${owner ? "押すと行事を打ち込めます" : ""}">${esc(DB.days[d]?.events || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 行事</span>' : "")}</td>`;
     h += `</tr><tr><th class="rowh tev-h" title="先生用の印刷・変更のお知らせ・閲覧ページだけに出ます。生徒用の印刷には出ません">先生のみ${owner ? " ✎" : ""}</th>`;
     for (const d of dates) h += `<td class="ev tev sep ${owner ? "evpick" : ""} ${state.selDay === d && state.dayField === "tev" ? "sel" : ""}" colspan="6" data-day="${d}" data-f="tev" title="${owner ? "押すと先生だけの行事（学年部会など）を打ち込めます。生徒用には出ません" : ""}">${esc(DB.days[d]?.tevents || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 先生だけの予定</span>' : "")}</td>`;
-    h += `</tr><tr><th class="rowh">時限</th>`;
-    for (const d of dates) for (let p = 1; p <= 6; p++) h += `<th class="${p === 1 ? "sep" : ""}">${p}</th>`;
+    h += `</tr><tr><th class="rowh" title="${owner ? "時限の数字を押すと、その日のその時間を「授業なし」にできます（もう一度で戻す）" : ""}">時限${owner ? " ✎" : ""}</th>`;
+    for (const d of dates) for (let p = 1; p <= 6; p++) {
+      const off = J.offPeriod(DB, d, p), hol = J.offDay(DB, d);
+      h += `<th class="pp ${p === 1 ? "sep" : ""} ${off ? "nop" : ""} ${owner && !hol ? "ppick" : ""}" data-d="${d}" data-p="${p}" title="${owner && !hol ? (off ? `授業なし（押すと${p}限を戻す）` : `押すと${md(d)}の${p}限を授業なしに`) : off ? "授業なし" : ""}">${p}</th>`;
+    }
     h += `</tr></thead><tbody>`;
 
     for (const c of classes) {
@@ -2258,6 +2361,7 @@ ${text}`;
         if (day.closed && day.closed[c.id]) { h += `<td class="closed sep" colspan="6">${esc(day.closed[c.id] === "要確認" ? "空欄（理由未記入）" : day.closed[c.id])}</td>`; continue; }
         for (let p = 1; p <= 6; p++) {
           const key = J.slotKey(d, c.id, p), s = DB.slots[key];
+          if (J.offPeriod(DB, d, p)) { h += `<td class="cls nop ${p === 1 ? "sep" : ""}" title="授業なしの時間（時限の数字を押すと戻せます）">${s?.sub ? `<s>${esc(s.label || s.sub)}</s>` : ""}</td>`; continue; }
           const cls = ["cls", canSlot(key) ? "pick" : "", p === 1 ? "sep" : "", s ? "sub-" + esc(s.sub) : "", changed.has(key) ? "chg" : "", selSet.has(key) ? "sel" : "", s?.lock ? "lock" : ""].join(" ");
           const inner = !s ? "" : s.label ? `<span class="lab">${esc(s.label)}</span><small>${esc(s.sub)}</small>` : esc(s.sub);
           h += `<td class="${cls}" data-k="${key}" title="${changed.has(key) ? "配ったあとに変わったコマ（くわしくは履歴タブ）" : ""}">${inner}</td>`;
@@ -2285,20 +2389,24 @@ ${text}`;
             if (cell.conflict) cls += " ng";
           }
           const tk = `${d}|${p}|${t.id}`;
+          if (J.offPeriod(DB, d, p)) cls += " nop";
           h += `<td class="${cls} ${owner || role() === "wakaba" ? "tpick" : ""} ${state.selT === tk ? "sel" : ""}" data-t="${tk}" title="${cell?.show ? "表示を書きかえたコマ" : ""}">${txt}</td>`;
         }
       }
       h += `</tr>`;
     }
     h += `</tbody></table></div>`;
-    h += `<div class="legend"><span><i class="lg-chg"></i>配ったあとに変わったコマ</span><span><i style="background:var(--duty)"></i>別室対応</span><span><i style="background:var(--meet)"></i>部会</span><span><i style="outline:2px solid var(--ng)"></i>同じ時間に2か所（要確認）</span><span><i class="lg-abs"></i>不在（不在アプリ・希望・台帳で入力）</span><span><i class="lg-lock"></i>希望で固定したコマ</span><span><i class="lg-shown"></i>先生の欄の表示を書きかえたコマ</span><span>太字＋小さい字＝表示名と数える教科（例：幌中／道徳）</span></div>`;
+    h += `<div class="legend"><span><i class="lg-chg"></i>配ったあとに変わったコマ</span><span><i style="background:var(--duty)"></i>別室対応</span><span><i style="background:var(--meet)"></i>部会</span><span><i style="outline:2px solid var(--ng)"></i>同じ時間に2か所（要確認）</span><span><i class="lg-abs"></i>不在（不在アプリ・希望・台帳で入力）</span><span><i class="lg-lock"></i>希望で固定したコマ</span><span><i class="lg-shown"></i>先生の欄の表示を書きかえたコマ</span><span><i class="lg-nop"></i>授業なしの時間（時限の数字で切りかえ・時数に数えない）</span><span>太字＋小さい字＝表示名と数える教科（例：幌中／道徳）</span></div>`;
 
-    const last = dates[dates.length - 1];
+    const last = dates[dates.length - 1], base = J.firstBaseDB(DB, mon), split = J.weekParts(DB, mon).length > 1;
     const subs = [...J.COUNT_SUBS, "行事", "総時数"].flatMap((s) => (s === "技家" ? ["技家", "技術", "家庭"] : [s]));   // 技家は技術・家庭に分けても見せる
-    h += `<div class="card"><b>週計・累計</b> <span class="note">（累計は ${md(last)} まで）</span><div style="overflow-x:auto"><table class="sum"><tr><th class="l">クラス</th>${subs.map((s) => `<th colspan="2" class="${subCls(s)}">${s}</th>`).join("")}</tr><tr><th></th>${subs.map((s) => `<th class="${subCls(s)}">週</th><th class="${subCls(s)}">累</th>`).join("")}</tr>`;
+    h += `<div class="card"><b>週計・累計</b> <span class="note">（累計は ${md(last)} まで${split ? "。月をまたぐ週なので週計は月ごと" : ""}${base ? "。黄色は最初に配った時間割からの増減" : ""}）</span><div style="overflow-x:auto"><table class="sum"><tr><th class="l">クラス</th>${subs.map((s) => `<th colspan="2" class="${subCls(s)}">${s}</th>`).join("")}</tr><tr><th></th>${subs.map((s) => `<th class="${subCls(s)}">週</th><th class="${subCls(s)}">累</th>`).join("")}</tr>`;
     for (const c of classes) {
-      const w = J.weekly(DB, c.id, mon), cu = J.cumulative(DB, c.id, last);
-      h += `<tr><td class="l">${esc(c.name)}</td>${subs.map((s) => `<td class="${subCls(s)}">${w[s] || 0}</td><td class="${subCls(s)}">${cu[s] || 0}</td>`).join("")}</tr>`;
+      const rows = J.weekSumRows(DB, c.id, mon, base);
+      rows.forEach((row, i) => {
+        const wkTd = (s) => { const v = row.wk[s] || 0, df = row.diff(s); return `<td class="${subCls(s)} ${df ? "dchg" : ""}" title="${df ? `最初に配った時間割より ${df > 0 ? "+" : ""}${df}` : ""}">${v}${df ? `<sup>${df > 0 ? "+" : "−"}${Math.abs(df)}</sup>` : ""}</td>`; };
+        h += `<tr class="${rows.length > 1 && i === 0 ? "mfirst" : ""}"><td class="l">${esc(c.name)}${row.label ? ` <small>${esc(row.label)}</small>` : ""}</td>${subs.map((s) => wkTd(s) + `<td class="${subCls(s)}">${row.cum ? row.cum[s] || 0 : "–"}</td>`).join("")}</tr>`;
+      });
     }
     h += `</table></div></div>`;
     h += editPanel();
@@ -2313,6 +2421,7 @@ ${text}`;
       if (state.selDay === td.dataset.day) { const f = $(state.dayField === "tev" ? "#dy-tev" : "#dy-ev"); if (f) f.focus(); return; }
       state.sel = []; state.selT = null; state.selDay = td.dataset.day; renderWeek();
     });
+    sec.querySelectorAll("th.ppick").forEach((th) => th.onclick = () => togglePeriod(th.dataset.d, +th.dataset.p));
     sec.querySelectorAll("th.dpick").forEach((th) => th.onclick = () => { state.dayField = "ev"; state.sel = []; state.selT = null; state.selDay = state.selDay === th.dataset.day ? null : th.dataset.day; renderWeek(); });
     bindEditPanel();
     bindWakabaBar(mon);
@@ -2556,14 +2665,29 @@ ${text}`;
     }
     for (const d of J.datesOfWeek(DB, mon)) for (const c of DB.masters.classes) for (let p = 1; p <= 6; p++) {
       const s = DB.slots[J.slotKey(d, c.id, p)];
-      if (s && s.sub && !J.offDay(DB, d, c.id) && !["行事", "学活", "総合", "道徳"].includes(s.sub) && !J.teachersOf(DB, d, c.id, p).length)
+      if (s && s.sub && !J.offDay(DB, d, c.id) && !J.offPeriod(DB, d, p) && !["行事", "学活", "総合", "道徳"].includes(s.sub) && !J.teachersOf(DB, d, c.id, p).length)
         out.push(`${md(d)}（${J.dowOf(d)}）${p}限 ${c.name} ${s.sub}：担当の先生がいません`);
     }
     return out;
   }
 
+  /** 時限の数字：その日のその時間を「授業なし」にする／戻す（日によって5時間・4時間の日）。コマは消さず、時数に数えないだけ */
+  function togglePeriod(date, p) {
+    const per = (DB.days[date]?.periods || [1, 1, 1, 1, 1, 1]).slice(), off = !per[p - 1];
+    per[p - 1] = off ? 1 : 0;
+    const n = DB.masters.classes.filter((c) => DB.slots[J.slotKey(date, c.id, p)]?.sub && !J.offDay(DB, date, c.id)).length;
+    const when = `${md(date)}（${J.dowOf(date)}）${p}限`;
+    if (!off && n && !confirm(`${when}を「授業なし」にします。\n入っている ${n}コマは時数に数えず、印刷にも出ません（消えはしません。数字をもう一度押すと戻ります）。`)) return;
+    try {
+      const r = J.setDay(DB, date, { periods: per }, { by: user(), reason: `${when}を${off ? "授業ありに戻す" : "授業なしにする"}（${per.filter(Boolean).length}時間の日）` });
+      if (r.batch && save()) { toast(`${when}を${off ? "授業ありに戻しました" : "授業なしにしました"}（この日は${per.filter(Boolean).length}時間）`); setStatus(); }
+    } catch (e) { alert(e.message); return; }
+    state.sel = state.sel.filter((k) => !J.offPeriod(DB, J.parseKey(k).date, J.parseKey(k).p));
+    renderWeek();
+  }
   function pick(key) {
     state.selT = null; state.selDay = null;
+    { const { date, p } = J.parseKey(key); if (J.offPeriod(DB, date, p)) { toast("授業なしの時間です（時限の数字を押すと戻せます）"); return; } }
     if (state.sel.length === 1 && !canSlot(key)) return;
     const i = state.sel.indexOf(key);
     if (i >= 0) state.sel.splice(i, 1);
@@ -2816,8 +2940,15 @@ ${text}`;
     if (state.sel.length !== 1) return;
     const key = state.sel[0], { date, cls, p } = J.parseKey(key);
     const dates = J.datesOfWeek(DB, state.week), classes = DB.masters.classes.filter((c) => canSlot(J.slotKey(date, c.id, 1)));
-    const go = (d, c, pp) => { const k = J.slotKey(d, c, pp); if (canSlot(k)) { state.sel = [k]; renderWeek(); document.querySelector(`td[data-k="${k}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); } };
-    const step = (dir) => { let di = dates.indexOf(date), pp = +p + dir; if (pp > 6) { pp = 1; di++; } if (pp < 1) { pp = 6; di--; } if (di >= 0 && di < dates.length) go(dates[di], cls, pp); };
+    const go = (d, c, pp) => { const k = J.slotKey(d, c, pp); if (J.offPeriod(DB, d, pp)) return; if (canSlot(k)) { state.sel = [k]; renderWeek(); document.querySelector(`td[data-k="${k}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); } };
+    const step = (dir) => {   // 授業なしの時間・休みの日は飛ばす
+      let di = dates.indexOf(date), pp = +p;
+      for (let n = 0; n < 40; n++) {
+        pp += dir; if (pp > 6) { pp = 1; di++; } if (pp < 1) { pp = 6; di--; }
+        if (di < 0 || di >= dates.length) return;
+        if (!J.offPeriod(DB, dates[di], pp) && !J.offDay(DB, dates[di], cls)) return go(dates[di], cls, pp);
+      }
+    };
     const ci = classes.findIndex((c) => c.id === cls);
     if (e.key === "ArrowRight") { e.preventDefault(); step(1); return; }
     if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); return; }
@@ -3410,7 +3541,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 08:47:27";
+  const BUILD = "2026-12-04 09:38:57";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
