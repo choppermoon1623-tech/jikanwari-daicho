@@ -237,6 +237,17 @@ table.sum tr.total td { background: var(--surface); }
 .pr-copies label.pr-c { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 .pr-copies input.pr-n { width: 3.6em; padding: 2px 4px; }
 
+/* 先生方のページに見せる版 */
+.pub-bar { padding: 6px 10px; }
+.pub-bar .bar { margin: 0; }
+.pub-ver { display: inline-block; padding: 1px 10px; border-radius: 12px; font-weight: bold; color: #fff; background: #64748b; }
+.pub-ver.pv-確認 { background: #d97706; } .pub-ver.pv-完成 { background: #15803d; } .pub-ver.pv-改訂 { background: #1d4ed8; }
+.pub-diff { color: #b91c1c; font-weight: bold; }
+.pub-chk { position: relative; }
+.pub-chk summary { cursor: pointer; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; list-style: none; }
+.pub-chk .help-pop { min-width: 320px; }
+.pub-chk .mt { margin-top: 4px; }
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -808,6 +819,8 @@ table.sum tr.total td { background: var(--surface); }
     if (kind === "ack") return (db.acks = db.acks || {});   // 使わなくなった「確かめた印」。古い台帳と履歴を読むためだけに残す
     if (kind === "abs") return (db.absences = db.absences || {});
     if (kind === "wish") return (db.wishes = db.wishes || {});
+    if (kind === "pub") return (db.pubs = db.pubs || {});   // 先生方に見せた版（閲覧ページ）
+    if (kind === "chk") return (db.chks = db.chks || {});   // 先生方の「確認しました」の印
     if (kind === "masters") return db;   // 設定は1つだけ（鍵 "masters"）
     return db.slots;
   }
@@ -962,6 +975,76 @@ table.sum tr.total td { background: var(--surface); }
     return snap.pubRev;
   }
 
+  /* ---- 先生方に見せる版（閲覧ページ） ---- */
+  const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
+  /** 版の名前：確認版①・完成版・改訂版① */
+  function pubName(p) {
+    if (!p) return "";
+    const c = (n) => CIRC[n - 1] || `(${n})`;
+    return p.kind === "確認" ? `確認版${c(p.num)}` : p.kind === "完成" ? "完成版" : `改訂版${c(p.num)}`;
+  }
+  /** その週の見せた版（古い順） */
+  function pubsOf(db, monday) {
+    return Object.values(db.pubs || {}).filter((p) => p && p.week === monday).sort((a, b) => a.n - b.n);
+  }
+  /** その週の中身（コマ・先生の予定・行事・不在）の写し */
+  function weekContent(db, monday) {
+    const dates = M.datesOfWeek(db, monday), inWeek = (k) => dates.includes(k.slice(0, 10));
+    const c = { slots: {}, duties: {}, days: {}, absences: {} };
+    for (const d of dates) if (db.days[d]) c.days[d] = clone(db.days[d]);
+    for (const k in db.slots) if (inWeek(k)) c.slots[k] = clone(db.slots[k]);
+    for (const k in db.duties || {}) if (inWeek(k)) c.duties[k] = clone(db.duties[k]);
+    for (const k in db.absences || {}) if (k.startsWith(monday + "|")) c.absences[k] = clone(db.absences[k]);
+    return c;
+  }
+  /** 次に見せるときの版（mode："check"＝確認版／"final"＝完成版・改訂版）。見せられないときは null */
+  function nextPub(db, monday, mode) {
+    const w = db.weeks[monday]; if (!w) return null;
+    const pubs = pubsOf(db, monday);
+    if (mode === "check") {
+      if ((w.pubRev || 0) > 0 || pubs.some((p) => p.kind !== "確認")) return null;   // 完成版のあとは改訂版
+      return { kind: "確認", num: pubs.filter((p) => p.kind === "確認").length + 1 };
+    }
+    const rev = (w.pubRev || 0) + 1;
+    return rev === 1 ? { kind: "完成", num: 0 } : { kind: "改訂", num: rev - 1 };
+  }
+  /**
+   * 先生方に見せる。いまの週の中身を版として控え、閲覧ページはこの版を出す。
+   * 完成版・改訂版は「配布した版として控える」と同じ（印刷の「改訂版」と番号がそろう）
+   */
+  function showWeek(db, monday, mode, opt = {}) {
+    const w = db.weeks[monday]; if (!w) throw new Error("この週はまだありません");
+    const nx = nextPub(db, monday, mode);
+    if (!nx) throw new Error("完成版を見せたあとは「改訂版」として見せます");
+    const pubs = pubsOf(db, monday), n = (pubs.length ? pubs[pubs.length - 1].n : 0) + 1;
+    const at = now(), content = weekContent(db, monday), changes = [];
+    const pub = Object.assign({ week: monday, n, kind: nx.kind, num: nx.num, at, by: opt.by || "", note: String(opt.note || "").slice(0, 200) }, content);
+    changes.push({ key: `${monday}|${n}`, kind: "pub", after: pub });
+    if (mode !== "check") {
+      const rev = (w.pubRev || 0) + 1;
+      changes.push({ key: `${monday}|${rev}`, kind: "snap", after: { week: monday, at, by: opt.by || "", pubRev: rev, slots: clone(content.slots), duties: clone(content.duties), days: clone(content.days) } });
+      changes.push({ key: monday, kind: "week", after: Object.assign({}, w, { pubRev: rev, pubAt: at }) });
+    }
+    applyBatch(db, { type: "publish", by: opt.by, reason: `先生方に見せる（${pubName(pub)}）`, changes });
+    return pub;
+  }
+  /** 最後に見せた版から変わったコマ・予定・行事の数 */
+  function pubDiff(db, monday) {
+    const last = pubsOf(db, monday).pop(); if (!last) return null;
+    const cur = weekContent(db, monday); let n = 0;
+    for (const f of ["slots", "duties", "days"]) {
+      const keys = new Set(Object.keys(cur[f]).concat(Object.keys(last[f] || {})));
+      for (const k of keys) if (!same(cur[f][k] ?? null, (last[f] || {})[k] ?? null)) n++;
+    }
+    return n;
+  }
+  /** その版に「確認しました」を付けた先生 { 先生id: {at,name} } */
+  function checksOf(db, monday, n) {
+    const out = {}, pre = `${monday}|${n}|`;
+    for (const [k, v] of Object.entries(db.chks || {})) if (v && k.startsWith(pre)) out[k.slice(pre.length)] = v;
+    return out;
+  }
+
   /**
    * 変更のお知らせの「元」：その日のコマと先生の予定の、配布したときの状態。
    * 配布版の控えがあれば最新の控え。無ければ、最後の取り込み（Excel）以後に最初に変える前の値。
@@ -1111,7 +1194,7 @@ table.sum tr.total td { background: var(--surface); }
     return n;
   }
 
-  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, baselineOf, firstBaseDB, undoBatch, batches, changedKeys, needsReason };
+  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, showWeek, nextPub, pubsOf, pubName, pubDiff, checksOf, weekContent, baselineOf, firstBaseDB, undoBatch, batches, changedKeys, needsReason };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -1888,7 +1971,7 @@ ${text}`;
     m.weekLabels = {};
     const d = new Date(), z = (x) => String(x).padStart(2, "0");
     return { meta: { year, schema: db.meta.schema || 1, rev: 0, source: `${db.meta.year}年度の設定から引き継ぎ`, importedAt: `${M.fmt(d)} ${z(d.getHours())}:${z(d.getMinutes())}`, prevYear: db.meta.year },
-      masters: m, weeks: {}, days: {}, slots: {}, duties: {}, snaps: {}, reportCopies: {}, acks: {}, absences: {}, wishes: {}, log: [] };
+      masters: m, weeks: {}, days: {}, slots: {}, duties: {}, snaps: {}, reportCopies: {}, acks: {}, absences: {}, wishes: {}, pubs: {}, chks: {}, log: [] };
   }
 
   const api = { weekLabelOf, nextWeekNo, usedTeachers, usedClasses, checkMasters, setMasters, assignTable, withAssign, newYearDB };
@@ -1901,7 +1984,7 @@ ${text}`;
 (function () {
   const J = window.JK;
   const LS_SYNC = "jikanwari-sync";
-  const STORES = ["weeks", "days", "slots", "duties", "snaps", "reportCopies", "acks", "absences", "wishes"];
+  const STORES = ["weeks", "days", "slots", "duties", "snaps", "reportCopies", "acks", "absences", "wishes", "pubs", "chks"];
 
   function create({ getDB, setDB, save, onChange, onStatus, onReject }) {
     let cfg = {}; try { cfg = JSON.parse(localStorage.getItem(LS_SYNC) || "{}") || {}; } catch (e) { cfg = {}; }
@@ -2422,6 +2505,7 @@ ${text}`;
         <button class="btn" id="wk-seisei" title="この週を自動で組むアプリで開きます（台帳から自動で読みます）">自動で組む ↗</button>
         ${wakabaBar(mon)}<span class="grow"></span><button class="btn" id="wk-reset" title="コマ・先生の予定・不在・希望を消して、作り直せるようにします">この週をまっさらにする</button></div>`;
       h += weekSteps(mon);
+      h += pubBar(mon);
     }
     if (!owner) h += wakabaBar(mon);
     const warns = weekWarnings(mon, grid);
@@ -2512,6 +2596,7 @@ ${text}`;
     sec.querySelectorAll("th.dpick").forEach((th) => th.onclick = () => { state.dayField = "ev"; state.sel = []; state.selT = null; state.selDay = state.selDay === th.dataset.day ? null : th.dataset.day; renderWeek(); });
     bindEditPanel();
     bindWakabaBar(mon);
+    bindPubBar(mon);
     if ($("#wk-fuzai")) $("#wk-fuzai").onclick = () => readFuzai(mon);
     if ($("#wk-bes")) $("#wk-bes").onclick = () => autoBesshitsu(mon);
     if ($("#wk-wish")) $("#wk-wish").onclick = () => document.querySelector('[data-tab="wish"]').click();
@@ -2533,6 +2618,7 @@ ${text}`;
       else if (s === "print") document.querySelector('[data-tab="print"]').click();
       else if (s === "wakaba") $("#wak-ask")?.click();
       else if (s === "seisei") openSeisei(mon);
+      else if (s === "pubchk") $("#pub-check")?.click();
     });
     bindNewWeek();
   }
@@ -2543,6 +2629,42 @@ ${text}`;
     window.open(SYNC.seiseiLink(SEISEI_URL, mon), "jikanwari-seisei");
     toast("自動で組むアプリを開きました。「台帳へ送る」のあと、この画面に戻ると10秒ほどで入ります");
   }
+  /* ---------- 先生方のページに見せる版と、先生方の確認 ---------- */
+  function pubBar(mon) {
+    const pubs = J.pubsOf(DB, mon), last = pubs[pubs.length - 1];
+    const nc = J.nextPub(DB, mon, "check"), nf = J.nextPub(DB, mon, "final");
+    const nm = (x) => J.pubName(x);
+    let h = `<div class="card pub-bar"><div class="bar"><b>先生方のページ</b>`;
+    if (last) {
+      const diff = J.pubDiff(DB, mon), ch = J.checksOf(DB, mon, last.n), teachers = DB.masters.teachers;
+      const done = teachers.filter((t) => ch[t.id]), yet = teachers.filter((t) => !ch[t.id]);
+      h += `<span class="pub-ver pv-${esc(last.kind)}">${esc(nm(last))}</span><span class="note">を見せています（${esc((last.at || "").replace("T", " ").slice(5, 16))}${last.by ? " " + esc(last.by) : ""}）</span>
+        ${diff ? `<span class="pub-diff">そのあと ${diff}か所 変わっています</span>` : `<span class="note">いまの時間割と同じです</span>`}
+        <details class="pub-chk"><summary>確認 <b>${done.length}</b>／${teachers.length}人</summary><div class="help-pop">
+          <div><b>確認済み</b>：${done.length ? done.map((t) => `${esc(t.name)}<span class="note">（${esc(String(ch[t.id].at).slice(5, 16))}）</span>`).join("、") : "まだいません"}</div>
+          <div class="mt"><b>まだ</b>：${yet.length ? esc(yet.map((t) => t.name).join("、")) : "全員確認しました"}</div>
+          <div class="note mt">確認の印は版ごとです。新しい版を見せると、先生方はもう一度確認します。</div></div></details>`;
+    } else h += `<span class="note">まだ見せていません（先生方のページには出ません）</span>`;
+    h += `<span class="grow"></span>
+      ${nc ? `<button class="btn" id="pub-check" title="わかばを入れる前・途中の版として見せます。配布の控え（印刷の版）にはなりません">${esc(nm(nc))}として見せる</button>` : ""}
+      <button class="btn primary" id="pub-final" title="配布した版として控え、先生方のページにも出します（印刷の「改訂版」の番号とそろいます）">${esc(nm(nf))}として見せる</button></div></div>`;
+    return h;
+  }
+  function bindPubBar(mon) {
+    const go = (mode) => {
+      const nx = J.nextPub(DB, mon, mode); if (!nx) return;
+      const name = J.pubName(nx), w = DB.weeks[mon] || {};
+      const open = J.wishesOf(DB, mon).filter((x) => x.status === "未").length;
+      const warn = [open ? `まだ対応していない希望が ${open}件あります。` : "", mode === "final" && w.wakaba !== "done" ? "わかばの入力がまだ完了していません。" : ""].filter(Boolean).join("\n");
+      const note = prompt(`${warn ? warn + "\n\n" : ""}いまの時間割を「${name}」として先生方のページに出します。${mode === "final" ? "\n（配布した版として控えます。印刷の版の番号もこれにそろいます）" : ""}\n\n先生方へのひとこと（なくてもかまいません）：`, "");
+      if (note === null) return;
+      try { const p = J.showWeek(DB, mon, mode, { by: user(), note: note.trim() }); if (save()) { toast(`「${J.pubName(p)}」を先生方のページに出しました`); setStatus(); renderWeek(); } }
+      catch (e) { alert(e.message); }
+    };
+    if ($("#pub-check")) $("#pub-check").onclick = () => go("check");
+    if ($("#pub-final")) $("#pub-final").onclick = () => go("final");
+  }
+
   /** 新しい週を作るときの手順（済んだものに ✓） */
   function weekSteps(mon) {
     const w = DB.weeks[mon] || {}, dates = J.datesOfWeek(DB, mon);
@@ -2553,8 +2675,9 @@ ${text}`;
       ["wish", "希望タブで Chat を貼って「読み取る」→ カードを「反映」", wishes.length > 0 && !wishes.some((x) => x.status === "未")],
       ["seisei", "自動で組むアプリを開く →（台帳から自動で読みます）組む →「台帳へ送る」→ この画面に戻る", nSlot > 0],
       ["", "この画面で確かめて直す（下の「確かめてほしいところ」）", false],
+      ["pubchk", "（必要なら）先生方に確認版を見せる", J.pubsOf(DB, mon).length > 0],
       ["wakaba", "わかばの入力をお願いする", w.wakaba === "asked" || w.wakaba === "done"],
-      ["print", "印刷して配り、「配布した版として控える」", (w.pubRev || 0) > 0],
+      ["print", "印刷して配り、「完成版として見せる」（配布した版として控える）", (w.pubRev || 0) > 0],
     ];
     if ((w.pubRev || 0) > 0 || w.status === "final") return "";   // 配り終えた週には出さない
     return `<details class="card steps" open><summary><b>この週の作り方</b> <span class="note">上から順に。まちがえたら「この週をまっさらにする」でやり直せます</span></summary><ol>${st.map(([k, t, ok]) =>
@@ -3094,13 +3217,13 @@ ${text}`;
   function renderHistory() {
     const sec = $("#tab-history"); if (needDB(sec)) return;
     const q = state.histQ;
-    const all = J.batches(DB);
+    const all = J.batches(DB).filter((b) => b.type !== "check");   // 先生方の確認の印は週の表の「先生方のページ」で見る
     const list = all.filter((b) => !q || [b.reason, b.by, ...b.entries.map((e) => keyText(e.key))].join(" ").includes(q));
     let h = `<div class="bar"><input id="hist-q" placeholder="しぼりこみ（例：11/30、1A、出張）" value="${esc(q)}" size="30"><span class="note">${list.length}件／${all.length}件。新しい順。</span></div>`;
     if (!list.length) h += `<div class="empty">まだ変更はありません。</div>`;
     for (const b of list.slice(0, 200)) {
       const isImport = b.type === "import";
-      const kinds = { set: "変更", swap: "入れ替え", undo: "取り消し", import: "取り込み", duty: "先生の予定", teacher: "先生の変更", day: "行事・休み", week: "週の項目", publish: "配布版の控え", reset: "週をまっさらに", report: "市教委コピー", follow: "わかば：交流先と同じ", ack: "（古い記録）確認", wakaba: "わかばの状態", wish: "希望", fuzai: "不在アプリ", show: "表示の書きかえ", absent: "不在（台帳で入力）", seisei: "自動で組むアプリ", masters: "設定" };
+      const kinds = { set: "変更", swap: "入れ替え", undo: "取り消し", import: "取り込み", duty: "先生の予定", teacher: "先生の変更", day: "行事・休み", week: "週の項目", publish: "先生方に見せる・配布版の控え", reset: "週をまっさらに", report: "市教委コピー", follow: "わかば：交流先と同じ", ack: "（古い記録）確認", wakaba: "わかばの状態", wish: "希望", fuzai: "不在アプリ", show: "表示の書きかえ", absent: "不在（台帳で入力）", seisei: "自動で組むアプリ", masters: "設定" };
       const mayUndo = b.type !== "undo" && b.type !== "publish" && (role() === "owner" || (role() === "wakaba" && b.entries.every((e) => J.canWrite(DB, "wakaba", e))));
       const rows = b.entries.filter((e) => (e.kind || "slot") === "slot" && (e.before?.sub ?? null) !== (e.after?.sub ?? null));
       h += `<div class="card hist ${b.undone ? "undone" : ""}"><div class="bar"><b>${kinds[b.type] || esc(b.type)}</b><span>${esc((b.at || "").replace("T", " ").slice(0, 16))}</span><span class="note">${esc(b.by || "")}</span>
@@ -3136,6 +3259,8 @@ ${text}`;
     if (kind === "duty") { const [d, p, tid] = e.key.split("|"); const dt = (x) => [x?.label, x?.show ? "表示「" + x.show.replace("\n", " ") + "」" : ""].filter(Boolean).join("・") || "なし"; return `${esc(md(d))}（${esc(J.dowOf(d))}）${esc(p)}限 ${esc(J.teacherName(DB, tid))}：${esc(dt(e.before))} → <b>${esc(dt(e.after))}</b>`; }
     if (kind === "day") return `${md(e.key)}（${J.dowOf(e.key)}）の行事・休み：${esc([e.after?.events, e.after?.holiday, Object.entries(e.after?.closed || {}).map(([c, r]) => c + " " + r).join("、")].filter(Boolean).join("／") || "なし")}`;
     if (kind === "week") return `${esc(weekTitle(e.key))}：${esc(e.after?.wakaba && e.after.wakaba !== e.before?.wakaba ? "わかば " + ({ asked: "お願い", done: "入力完了" }[e.after.wakaba] || e.after.wakaba) : e.after?.pubRev !== e.before?.pubRev ? "配布版 " + e.after?.pubRev : "ひとこと欄など")}`;
+    if (kind === "pub") return `${esc(weekTitle(e.key.split("|")[0]))}：「${esc(J.pubName(e.after || e.before))}」を先生方のページに出した${e.after?.note ? "（" + esc(e.after.note) + "）" : ""}`;
+    if (kind === "chk") return `${esc(weekTitle(e.key.split("|")[0]))}：${esc((e.after || e.before)?.name || "")} 先生の確認`;
     if (kind === "snap") return `${esc(weekTitle(e.key.split("|")[0]))}：配布版 ${esc(e.key.split("|")[1])} を控えた`;
     if (kind === "rc") { const [m, c, i] = e.key.split("|"); return `${esc(m)}月 ${esc(J.classById(DB, c)?.name || c)} ${"①②③"[i - 1] || i} をコピー`; }
     if (kind === "abs") { const [m, src] = e.key.split("|"); const n = Object.values(e.after?.rows || {}).flat().filter(Boolean).length; return `${esc(weekTitle(m))}：${{ chat: "希望で空ける", daicho: "台帳で入れた不在" }[src] || "不在アプリの不在"} ${n}コマ`; }
@@ -3160,7 +3285,7 @@ ${text}`;
       <button class="btn primary" id="pr-go">印刷する</button>
       <label>表示 <input type="range" id="pr-zoom" min="0.35" max="1" step="0.05" value="${state.zoom || 0.62}"></label></div>`;
     if (k === "teacher") h += `<div class="bar no-print"><label class="grow">ひとこと欄 <input id="pr-foot" value="${esc(w?.footer || "")}" placeholder="例：12月に入り、ぐっと寒くなりましたね…"></label>
-      <button class="btn" id="pr-pub">配布した版として控える</button><span class="note">いまの版：${w?.pubRev ? (w.pubRev === 1 ? "初版" : "改訂版" + (w.pubRev - 1)) + "（" + esc((w.pubAt || "").replace("T", " ").slice(0, 16)) + "）" : "まだ控えていません"}。控えると、この後の変更が「変更のお知らせ」で黄色になり、次に控えると「改訂版」と印刷されます。</span></div>`;
+      <button class="btn" id="pr-pub">配布した版として控える（${esc(J.pubName(J.nextPub(DB, mon, "final")))}として先生方のページにも出す）</button><span class="note">いまの版：${w?.pubRev ? (w.pubRev === 1 ? "初版" : "改訂版" + (w.pubRev - 1)) + "（" + esc((w.pubAt || "").replace("T", " ").slice(0, 16)) + "）" : "まだ控えていません"}。控えると、この後の変更が「変更のお知らせ」で黄色になり、次に控えると「改訂版」と印刷されます。</span></div>`;
     if (k === "student") {
       const cp = state.printCopies, nOf = (id) => Math.max(1, +cp[id] || 1);
       const total = state.printClasses.reduce((a, id) => a + nOf(id), 0), noCount = DB.masters.classes.filter((c) => !(+c.count > 0)).map((c) => c.name);
@@ -3185,8 +3310,9 @@ ${text}`;
     if ($("#pr-foot")) $("#pr-foot").onchange = (e) => { const r = J.setWeek(DB, mon, { footer: e.target.value.trim() }, { by: user() }); if (r.batch) save(); renderPrint(); };
     if ($("#pr-pub")) $("#pr-pub").onclick = () => {
       const open = J.wishesOf(DB, mon).filter((w) => w.status === "未").length;
-      if (!confirm(`${open ? `まだ対応していない希望が ${open}件あります。\n` : ""}いまの時間割を「配布した版」として控えます。よろしいですか？`)) return;
-      const n = J.publishWeek(DB, mon, { by: user() }); if (save()) { toast(n === 1 ? "初版として控えました" : `改訂版${n - 1}として控えました`); setStatus(); renderPrint(); }
+      const name = J.pubName(J.nextPub(DB, mon, "final"));
+      if (!confirm(`${open ? `まだ対応していない希望が ${open}件あります。\n` : ""}いまの時間割を「配布した版」として控え、「${name}」として先生方のページにも出します。よろしいですか？`)) return;
+      try { const p = J.showWeek(DB, mon, "final", { by: user() }); if (save()) { toast(`「${J.pubName(p)}」として控え、先生方のページに出しました`); setStatus(); renderPrint(); } } catch (e) { alert(e.message); }
     };
   }
 
@@ -3640,7 +3766,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 22:34:44";
+  const BUILD = "2026-12-04 22:59:10";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
