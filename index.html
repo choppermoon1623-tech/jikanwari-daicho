@@ -1097,6 +1097,20 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     return pub;
   }
   /** 最後に見せた版から変わったコマ・予定・行事の数 */
+  /**
+   * 先生用の PDF のファイル名（拡張子なし）。例：「32　時間割１２月２週」「32　時間割１２月２週（改訂版②）」。
+   * 版の名前は、いまの中身が最後に見せた版と同じときだけ付ける（完成版は付けない）。見せていない変更があれば「（作業中）」。
+   * 版を見せていない週は、取り込んだ週（完成）・紙だけ配った週なら何も付けず、作りかけなら「（作業中）」
+   */
+  function pdfName(db, monday) {
+    const w = db.weeks[monday] || {}, zen = (x) => String(x).replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+    const m = String(w.label || "").match(/(\d+)月第?(\d+)週/);
+    const wk = m ? `${zen(m[1])}月${zen(m[2])}週` : `${zen(+monday.slice(5, 7))}月${zen(+monday.slice(8, 10))}日の週`;
+    const last = pubsOf(db, monday).pop();
+    // 版を見せていない週：Excel から取り込んだ週（完成のしるし）・紙だけ配った週は名前を付けない
+    const ver = !last ? (w.status === "final" || w.pubRev > 0 ? "" : "（作業中）") : pubDiff(db, monday) ? "（作業中）" : last.kind === "完成" ? "" : `（${pubName(last)}）`;
+    return `${w.no != null && w.no !== "" ? w.no + "　" : ""}時間割${wk}${ver}`.replace(/[\\/:*?"<>|]/g, "_");
+  }
   function pubDiff(db, monday) {
     const last = pubsOf(db, monday).pop(); if (!last) return null;
     const cur = weekContent(db, monday); let n = 0;
@@ -1281,7 +1295,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     return n;
   }
 
-  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, showWeek, snapsOf, nextPub, pubsOf, pubName, pubDiff, checksOf, weekContent, baselineOf, firstBaseDB, undoBatch, batches, changedKeys, needsReason };
+  const api = { createWeek, resetWeek, canon, same, upgrade, pendingBatches, mustRevert, rejectedBatches, confirmPushed, revertLocal, applyRemote, followValue, specialsOf, isSpecial, undoneMap, applyBatch, setSlot, swapSlots, setDuty, setShow, replaceTeacher, setTeachers, setDay, setWeek, publishWeek, showWeek, snapsOf, nextPub, pubsOf, pubName, pdfName, pubDiff, checksOf, weekContent, baselineOf, firstBaseDB, undoBatch, batches, changedKeys, needsReason };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -3520,7 +3534,7 @@ ${text}`;
     const k = state.printKind;
     let h = `<div class="bar no-print"><select id="pr-wk">${list.map((m) => `<option value="${m}" ${m === mon ? "selected" : ""}>${esc(weekTitle(m))}</option>`).join("")}</select>
       ${[["teacher", "先生用（1枚）"], ["student", "生徒用（クラスごと）"], ["notice", "変更のお知らせ（1日）"]].map(([v, t]) => `<button class="btn ${k === v ? "primary" : ""}" data-pk="${v}">${t}</button>`).join("")}
-      <button class="btn primary" id="pr-go">印刷する</button>
+      <button class="btn primary" id="pr-go">印刷する</button>${k === "teacher" ? `<button class="btn" id="pr-pdf" title="印刷の画面で送信先を「PDFに保存」にして保存します。ファイル名は自動で付きます">PDFで保存</button>` : ""}
       <label>表示 <input type="range" id="pr-zoom" min="0.35" max="1" step="0.05" value="${state.zoom || 0.62}"></label></div>`;
     if (k === "teacher") h += `<div class="bar no-print"><label class="grow">ひとこと欄 <input id="pr-foot" value="${esc(w?.footer || "")}" placeholder="例：12月に入り、ぐっと寒くなりましたね…"></label>
       <button class="btn" id="pr-pub">配布した版として控える（${esc(J.pubName(J.nextPub(DB, mon, "final")))}として先生方のページにも出す）</button><span class="note">いまの版：${w?.pubRev ? J.pubName(w.pubRev === 1 ? { kind: "完成" } : { kind: "改訂", num: w.pubRev - 1 }) + "（" + esc((w.pubAt || "").replace("T", " ").slice(0, 16)) + "）" : "まだ控えていません"}。控えると、この後の変更が「変更のお知らせ」で黄色になり、次に控えると「改訂版」と印刷されます。</span></div>`;
@@ -3544,7 +3558,7 @@ ${text}`;
     if ($("#pr-all")) $("#pr-all").onclick = () => { state.printCopies = Object.fromEntries(DB.masters.classes.filter((c) => +c.count > 0).map((c) => [c.id, Math.min(60, +c.count)])); renderPrint(); };
     sec.querySelectorAll(".pr-cls").forEach((x) => x.onchange = () => { state.printClasses = [...sec.querySelectorAll(".pr-cls:checked")].map((y) => y.value); renderPrint(); });
     $("#pr-zoom").oninput = (e) => { state.zoom = +e.target.value; $("#print-root").style.setProperty("--pv-zoom", state.zoom); };
-    $("#pr-go").onclick = () => {
+    const go = (pdf) => {
       // 変更のお知らせ・先生用を配るのに、先生方のページが前の版のままなら声をかける
       // 変更のお知らせは「前の版との差」を黄色にするので、印刷のあとに聞く（先に出すと差が消える）
       const last = J.pubsOf(DB, mon).pop();
@@ -3554,10 +3568,20 @@ ${text}`;
         if (!confirm(`先生方のページは「${J.pubName(last)}」のままで、そのあとの変更が出ていません。\n${when}「${name}」として先生方のページに出しますか？\n（キャンセル＝出さない）`)) return;
         try { J.showWeek(DB, mon, "final", { by: user() }); if (save()) { toast(`「${name}」を先生方のページに出しました`); setStatus(); renderPrint(); } } catch (e) { alert(e.message); }
       };
-      if (k === "teacher" && stale()) ask("印刷の前に");
+      if (k === "teacher" && stale()) ask(pdf ? "PDFにする前に" : "印刷の前に");
+      if (pdf) {
+        // Chrome・Edge は「PDFに保存」のファイル名にページの題名を使う。保存先は前に保存したフォルダを覚えている
+        const title = document.title, name = J.pdfName(DB, mon);
+        document.title = name;
+        toast(`送信先を「PDFに保存」にして保存してください（ファイル名：${name}.pdf）`);
+        setTimeout(() => { window.print(); document.title = title; }, 300);
+        return;
+      }
       window.print();
       if (k === "notice" && stale()) ask("印刷できたら、");
     };
+    $("#pr-go").onclick = () => go(false);
+    if ($("#pr-pdf")) $("#pr-pdf").onclick = () => go(true);
     if ($("#pr-foot")) $("#pr-foot").onchange = (e) => { const r = J.setWeek(DB, mon, { footer: e.target.value.trim() }, { by: user() }); if (r.batch) save(); renderPrint(); };
     if ($("#pr-pub")) $("#pr-pub").onclick = () => {
       const open = J.wishesOf(DB, mon).filter((w) => w.status === "未").length;
@@ -4017,7 +4041,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-05 00:55:13";
+  const BUILD = "2026-12-05 01:09:36";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
