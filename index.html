@@ -248,6 +248,14 @@ table.sum tr.total td { background: var(--surface); }
 .pub-chk .help-pop { min-width: 320px; }
 .pub-chk .mt { margin-top: 4px; }
 
+/* 印を付けて選ぶ小さな画面（不在・行事の読み込み） */
+.pick-dlg { max-width: 640px; width: 92vw; border: 1px solid #888; border-radius: 10px; padding: 16px 18px; }
+.pick-dlg::backdrop { background: rgba(0, 0, 0, .35); }
+.pick-dlg .pick-list { max-height: 50vh; overflow: auto; margin: 8px 0; display: grid; gap: 6px; }
+.pick-dlg .pick-list label { display: block; padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; }
+.pub-stale { background: #fff3cd; padding: 2px 6px; border-radius: 4px; }
+.wst.redo { background: #fde68a; color: #7c2d12; margin-left: 4px; }
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -755,7 +763,53 @@ table.sum tr.total td { background: var(--surface); }
     return { picks, none, count };
   }
 
-  const api = { teachersOf, teacherGrid, planBesshitsu };
+  /* ---- 改訂版の「確認しました」：変わったところに関係しない先生は、前の版の確認を引き継ぐ ---- */
+  function stable(x) {
+    if (x == null) return "null";
+    if (Array.isArray(x)) return "[" + x.map(stable).join(",") + "]";
+    if (typeof x === "object") return "{" + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + stable(x[k])).join(",") + "}";
+    return JSON.stringify(x);
+  }
+  const pubDB = (masters, p) => ({ masters, slots: p.slots || {}, duties: p.duties || {}, days: p.days || {}, absences: p.absences || {} });
+  const cellSig = (c) => (c ? stable({ cl: c.classes, sh: c.shows, du: c.duty ? [c.duty.kind, c.duty.label] : null, s: c.show || "", ab: !!c.absent }) : "");
+  const touchCache = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  /**
+   * 2つの版のあいだで、先生の行（授業・予定・不在）が変わった先生の id の Set。
+   * 行事・休み・コマ数（日の情報）が変わったときは全員。
+   */
+  function pubTouched(masters, monday, a, b) {
+    const hit = touchCache && touchCache.get(b);
+    if (hit && hit.a === a && hit.m === masters) return hit.set;
+    let set;
+    if (stable(a.days || {}) !== stable(b.days || {})) set = new Set(masters.teachers.map((t) => t.id));
+    else {
+      const ga = teacherGrid(pubDB(masters, a), monday), gb = teacherGrid(pubDB(masters, b), monday);
+      set = new Set();
+      for (const t of masters.teachers) {
+        const x = ga[t.id] || {}, y = gb[t.id] || {};
+        for (const k of new Set(Object.keys(x).concat(Object.keys(y)))) if (cellSig(x[k]) !== cellSig(y[k])) { set.add(t.id); break; }
+      }
+    }
+    if (touchCache) touchCache.set(b, { a, m: masters, set });
+    return set;
+  }
+  /**
+   * 先生 tid の、版 n への「確認しました」。無ければ null。
+   * 改訂版で、前の版からその先生の行が変わっていなければ、前の版の印を引き継ぐ（{...印, carried: 引き継いだ版の n}）。
+   * pubs は古い順、chks は { "週|n|先生id": {at,name} }
+   */
+  function checkOfPub(masters, pubs, chks, monday, n, tid) {
+    const i = pubs.findIndex((p) => p.n === n);
+    for (let j = i; j >= 0; j--) {
+      const c = (chks || {})[`${monday}|${pubs[j].n}|${tid}`];
+      if (c) return j === i ? c : Object.assign({}, c, { carried: pubs[j].n });
+      if (j === 0 || pubs[j].kind !== "改訂") return null;
+      if (pubTouched(masters, monday, pubs[j - 1], pubs[j]).has(tid)) return null;
+    }
+    return null;
+  }
+
+  const api = { teachersOf, teacherGrid, planBesshitsu, pubTouched, checkOfPub };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -969,7 +1023,7 @@ table.sum tr.total td { background: var(--surface); }
     for (const k in db.duties || {}) if (inWeek(k)) snap.duties[k] = clone(db.duties[k]);
     const w = db.weeks[monday];
     snap.pubRev = (w.pubRev || 0) + 1;
-    applyBatch(db, { type: "publish", by: opt.by, reason: `配布版を控える（${snap.pubRev === 1 ? "初版" : "改訂版" + (snap.pubRev - 1)}）`, changes: [
+    applyBatch(db, { type: "publish", by: opt.by, reason: `配布版を控える（${snap.pubRev === 1 ? "完成版" : "改訂版" + (snap.pubRev - 1)}）`, changes: [
       { key: `${monday}|${snap.pubRev}`, kind: "snap", after: snap },
       { key: monday, kind: "week", after: Object.assign({}, w, { pubRev: snap.pubRev, pubAt: snap.at }) }] });
     return snap.pubRev;
@@ -1036,6 +1090,14 @@ table.sum tr.total td { background: var(--surface); }
       const keys = new Set(Object.keys(cur[f]).concat(Object.keys(last[f] || {})));
       for (const k of keys) if (!same(cur[f][k] ?? null, (last[f] || {})[k] ?? null)) n++;
     }
+    // 不在（出どころ・読み込んだ時刻は問わず、先生×コマで比べる）
+    const absMap = (abs) => {
+      const o = {};
+      for (const a of Object.values(abs || {})) for (const [tid, row] of Object.entries((a && a.rows) || {})) (row || []).forEach((v, i) => { if (v) o[`${tid}|${i}`] = 1; });
+      return o;
+    };
+    const a1 = absMap(cur.absences), a0 = absMap(last.absences);
+    for (const k of new Set(Object.keys(a1).concat(Object.keys(a0)))) if (!a1[k] !== !a0[k]) n++;
     return n;
   }
   /** その版に「確認しました」を付けた先生 { 先生id: {at,name} } */
@@ -1083,7 +1145,7 @@ table.sum tr.total td { background: var(--surface); }
   }
 
   /**
-   * 時数確認用の「元」：その週を最初に配った形（配布版の控えの初版。控えが無ければ Excel から取り込んだ形＝変える前）。
+   * 時数確認用の「元」：その週を最初に配った形（配布版の控えの最初＝完成版。控えが無ければ Excel から取り込んだ形＝変える前）。
    * 返すのは、その週のコマと日の情報だけを元に戻した db の写し。配っていない週は null
    */
   function firstBaseDB(db, monday) {
@@ -1503,18 +1565,35 @@ table.sum tr.total td { background: var(--surface); }
    */
   function fromFuzai(db, monday, resp, { withDays = false } = {}) {
     const rows = {}, done = {}, unknown = [];
+    // 台帳で外した不在アプリの不在（off）：先生が不在アプリで消すまで読み込まない。消されたら印も消す
+    const off0 = db.absences?.[`${monday}|fuzai`]?.off || {}, off = {};
     let n = 0;
     for (const t of resp.teachers || []) {
       const tid = teacherByName(db, t.name);
       if (!tid) { if ((t.slots || []).some(Boolean)) unknown.push(t.name); continue; }
-      rows[tid] = (t.slots || []).slice(0, 30).map(Boolean);
+      const raw = (t.slots || []).slice(0, 30).map(Boolean);
+      const o = (off0[tid] || []).map((v, i) => !!v && raw[i]);
+      if (o.some(Boolean)) off[tid] = o;
+      rows[tid] = raw.map((v, i) => v && !o[i]);
       done[tid] = !!t.done;
       n += rows[tid].filter(Boolean).length;
     }
     const d = new Date(), z = (x) => String(x).padStart(2, "0");
     const at = `${M.fmt(d)} ${z(d.getHours())}:${z(d.getMinutes())}`;
-    const changes = [{ key: `${monday}|fuzai`, kind: "abs", after: { at, label: resp.label || "", rows, done } }];
+    const changes = [{ key: `${monday}|fuzai`, kind: "abs", after: Object.assign({ at, label: resp.label || "", rows, done }, Object.keys(off).length ? { off } : {}) }];
     const notDone = db.masters.teachers.filter((t) => rows[t.id] && !done[t.id]).map((t) => t.name);
+    // 不在アプリにいない先生（台帳にはいる）：入力のしようがないので知らせる
+    const missing = db.masters.teachers.filter((t) => t.active !== false && !(t.id in rows)).map((t) => t.name);
+    // 前回読み込んだときからの差（だれの・どのコマが増えた／減った）
+    const prev = db.absences?.[`${monday}|fuzai`]?.rows || {}, added = [], removed = [];
+    const first = !db.absences?.[`${monday}|fuzai`];
+    for (const tid of new Set(Object.keys(rows).concat(Object.keys(prev)))) {
+      const a = prev[tid] || [], b = rows[tid] || [];
+      for (let i = 0; i < 30; i++) {
+        if (!!b[i] === !!a[i]) continue;
+        (b[i] ? added : removed).push({ tid, col: i, date: M.addDays(monday, Math.floor(i / 6)), p: (i % 6) + 1 });
+      }
+    }
 
     // 行事とコマ数（不在アプリが返したときだけ）
     const dayDiffs = [];
@@ -1523,20 +1602,22 @@ table.sum tr.total td { background: var(--surface); }
       const date = M.addDays(monday, i);
       const cur = db.days[date];
       const after = Object.assign({ wk: monday, periods: [1, 1, 1, 1, 1, 1], events: "", holiday: "" }, cur || {});
+      // withDays：true＝全部合わせる／["日付|項目", …]＝選んだものだけ合わせる（台帳で書き足した行事を守る）
+      const pick = (field) => withDays === true || (Array.isArray(withDays) && withDays.includes(`${date}|${field}`));
       let changed = !cur;
       if (x) {
         const ev = String(x.events || "").replace(/\r/g, "").trim();
         const per = (x.periods || []).map((v) => (v ? 1 : 0));
-        if (ev && ev !== (after.events || "")) { dayDiffs.push({ date, field: "行事", before: after.events || "", after: ev }); after.events = ev; changed = true; }
+        if (ev && ev !== (after.events || "")) { dayDiffs.push({ date, field: "行事", before: after.events || "", after: ev }); if (pick("行事")) { after.events = ev; changed = true; } }
         if (per.length === 6 && per.join("") !== (after.periods || []).join("")) {
           dayDiffs.push({ date, field: "コマ数", before: (after.periods || []).filter(Boolean).length, after: per.filter(Boolean).length });
-          after.periods = per; changed = true;
+          if (pick("コマ数")) { after.periods = per; changed = true; }
         }
       }
-      if (hol.has(date) && !after.holiday) { dayDiffs.push({ date, field: "休み", before: "", after: "祝日" }); after.holiday = "祝日"; changed = true; }
+      if (hol.has(date) && !after.holiday) { dayDiffs.push({ date, field: "休み", before: "", after: "祝日" }); if (pick("休み")) { after.holiday = "祝日"; changed = true; } }
       if (withDays && changed) changes.push({ key: date, kind: "day", after });
     });
-    return { changes, info: { n, notDone, unknown, dayDiffs, label: resp.label || "" } };
+    return { changes, info: { n, notDone, unknown, missing, added, removed, first, dayDiffs, label: resp.label || "" } };
   }
 
   /**
@@ -1554,6 +1635,12 @@ table.sum tr.total td { background: var(--surface); }
       if (row.join() === row0.map(Boolean).join()) continue;
       const after = JSON.parse(JSON.stringify(cur || { at: "", label: "台帳で入力", rows: {} }));
       if (row.some(Boolean)) after.rows[tid] = row; else delete after.rows[tid];
+      // 不在アプリの不在を台帳で外したときは覚えておく（読み直しても戻さない・知らせない。先生が不在アプリで消せば印も消える）
+      if (!on && src === "fuzai") {
+        const o = (after.off = after.off || {}), r = (o[tid] || Array(30).fill(false)).slice();
+        for (const c of cols) if (c >= 0 && c < 30 && row0[c]) r[c] = true;
+        o[tid] = r;
+      }
       changes.push({ key, kind: "abs", after: src === "daicho" && !Object.keys(after.rows).length ? null : after });
     }
     return changes;
@@ -1802,7 +1889,7 @@ table.sum tr.total td { background: var(--surface); }
   }
   /** カードを保存する（読み取っただけ・見送り・直したとき） */
   function saveWish(db, card, status, opt = {}) {
-    return O.applyBatch(db, { type: "wish", changes: [{ key: card.id, kind: "wish", after: Object.assign({}, card, status ? { status } : {}) }], by: opt.by, reason: opt.reason || `希望を${status || "保存"}` });
+    return O.applyBatch(db, { type: "wish", changes: [{ key: card.id, kind: "wish", after: Object.assign({}, card, status ? { status, redo: status === "未" ? card.redo : undefined } : {}) }], by: opt.by, reason: opt.reason || `希望を${status || "保存"}` });
   }
   function wishesOf(db, monday) { return Object.values(db.wishes || {}).filter((w) => w.week === monday).sort((a, b) => a.id.localeCompare(b.id)); }
 
@@ -1869,6 +1956,9 @@ ${text}`;
       const card = { id, week: monday, by, text, kind, dates, periods, classes, teachers, sub, label: "", facility, status: "未", from: "fuzai" };
       const cur = db.wishes?.[id];
       if (cur && same(cur, card)) continue;
+      // 反映・メモにしたあとで先生が書き直した：もう一度「未」にし、前に反映した分が残っていることを印で知らせる
+      if (cur && cur.status !== "未") card.redo = `「${cur.status}」のあとに書き直されました。前に反映した分はそのまま残っています`;
+      else if (cur && cur.redo) card.redo = cur.redo;
       if (cur) upd++; else add++;
       changes.push({ key: id, kind: "wish", after: card });
     }
@@ -2329,7 +2419,7 @@ ${text}`;
     const day = db.days[date] || {};
     let nChg = 0;
     let h = `<div class="page cn"><div class="cn-title">時間割変更　${md(date)}（${J.dowOf(date)}）</div>
-      <div class="cn-sub">${esc(reiwa(db))}　${esc(J.wl(db.weeks[monday]?.label))}　<span class="note">黄色が変わったところ（${base.snap ? "配布版" + (base.snap.pubRev >= 2 ? "（改訂版" + (base.snap.pubRev - 1) + "）" : "") + "から" : "Excel から取り込んだ時間割から"}）</span></div>
+      <div class="cn-sub">${esc(reiwa(db))}　${esc(J.wl(db.weeks[monday]?.label))}　<span class="note">黄色が変わったところ（${base.snap ? (base.snap.pubRev >= 2 ? "改訂版" + ("①②③④⑤⑥⑦⑧⑨"[base.snap.pubRev - 2] || base.snap.pubRev - 1) : "完成版") + "から" : "Excel から取り込んだ時間割から"}）</span></div>
       <table class="cn-t"><tr><th>行事等</th><td colspan="6" class="ev">${evBoth(day)}</td></tr>
       <tr class="r-p"><th>時間</th>${[1, 2, 3, 4, 5, 6].map((p) => `<td>${p}</td>`).join("")}</tr>`;
     for (const c of db.masters.classes) {
@@ -2414,7 +2504,26 @@ ${text}`;
   }
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.classList.add("on");
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 2200);
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), Math.max(2200, String(msg).length * 80));
+  }
+  /** 印を付けて選ぶ小さな画面。items:[{id, html, on}]。ok で選んだ id の配列、cancel で false */
+  function pickDialog(title, lead, items, okText, cancelText) {
+    return new Promise((done) => {
+      const dl = document.createElement("dialog");
+      dl.className = "pick-dlg";
+      dl.innerHTML = `<b>${esc(title)}</b><p class="note">${esc(lead)}</p>
+        <div class="pick-list">${items.map((x, i) => `<label><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}> ${x.html}</label>`).join("")}</div>
+        <div class="bar"><button class="btn mini" data-all="1">全部に印</button><button class="btn mini" data-all="0">全部はずす</button><span class="grow"></span>
+        <button class="btn" data-x="no">${esc(cancelText)}</button><button class="btn primary" data-x="ok">${esc(okText)}</button></div>`;
+      document.body.appendChild(dl);
+      const fin = (v) => { dl.close(); dl.remove(); done(v); };
+      dl.querySelectorAll("[data-all]").forEach((b) => b.onclick = () => dl.querySelectorAll("input[data-i]").forEach((c) => (c.checked = b.dataset.all === "1")));
+      dl.querySelector('[data-x="no"]').onclick = () => fin(false);
+      dl.querySelector('[data-x="ok"]').onclick = () => fin([...dl.querySelectorAll("input[data-i]:checked")].map((c) => items[+c.dataset.i].id));
+      dl.addEventListener("cancel", (e) => { e.preventDefault(); fin(false); });
+      dl.showModal();
+      dl.querySelector('[data-x="ok"]').focus();
+    });
   }
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; }
@@ -2437,7 +2546,14 @@ ${text}`;
       if (st.badKeyToday >= 10) sync += ` <b class="ng-t" title="当てずっぽうで試されているかもしれません。続くときは合言葉を変えてください（gas/README.md）">今日の合言葉のまちがい ${st.badKeyToday}回</b>`;
       if (state.remoteNew) sync += ` <button class="btn mini" id="st-refresh">新しい変更を表示</button>`;
     }
-    el.innerHTML = `${esc(DB.meta.year)}年度・${Object.keys(DB.weeks).length}週・変更 ${nChange}件<br>${sync}・記録名 ${esc(user())}`;
+    // 完成版のあとに変えたのに、先生方のページがまだ前の版の週（改訂版として見せ忘れ）
+    const stale = role() === "owner" ? J.weekList(DB).filter((m) => { const l = J.pubsOf(DB, m).pop(); return l && l.kind !== "確認" && J.pubDiff(DB, m); }) : [];
+    const staleH = stale.length ? `<br><b class="ng-t">先生方のページが前の版のまま：</b>${stale.map((m) => `<button class="btn mini" data-stale="${m}">第${esc(DB.weeks[m]?.no ?? "?")}週</button>`).join("")}` : "";
+    const news = Object.entries(state.fuzaiNews || {});
+    const newsH = news.length ? `<br><b class="ng-t">不在アプリが変わっています：</b>${news.map(([m, t]) => `<button class="btn mini" data-fznews="${m}" title="${esc(t)}（押すと読み込みます）">第${esc(DB.weeks[m]?.no ?? "?")}週 ${esc(t)}</button>`).join("")}` : "";
+    el.innerHTML = `${esc(DB.meta.year)}年度・${Object.keys(DB.weeks).length}週・変更 ${nChange}件<br>${sync}・記録名 ${esc(user())}${staleH}${newsH}`;
+    el.querySelectorAll("[data-fznews]").forEach((b) => b.onclick = () => { const m = b.dataset.fznews; state.week = m; document.querySelector('#tabs button[data-tab="week"]')?.click(); renderWeek(); readFuzai(m); });
+    el.querySelectorAll("[data-stale]").forEach((b) => b.onclick = () => { state.week = b.dataset.stale; document.querySelector('#tabs button[data-tab="week"]')?.click(); renderWeek(); });
     const rk = $("#st-rekey"); if (rk) rk.onclick = () => { document.querySelector('#tabs button[data-tab="data"]')?.click(); setTimeout(() => $("#sy-rekey")?.focus(), 0); };
     const rb = $("#st-refresh"); if (rb) rb.onclick = () => { state.remoteNew = false; state.sel = []; state.selT = null; state.selDay = null; renderAll(); };
     document.querySelectorAll("#tabs button").forEach((b) => { b.hidden = role() !== "owner" && ["import", "report", "master"].includes(b.dataset.tab); });
@@ -2629,6 +2745,12 @@ ${text}`;
     window.open(SYNC.seiseiLink(SEISEI_URL, mon), "jikanwari-seisei");
     toast("自動で組むアプリを開きました。「台帳へ送る」のあと、この画面に戻ると10秒ほどで入ります");
   }
+  /** 完成版・改訂版を見せたあとに変えたとき、先生方のページがまだ前の版であることのひとこと（無ければ空） */
+  function staleNote(mon) {
+    const last = J.pubsOf(DB, mon).pop();
+    if (!last || last.kind === "確認" || !J.pubDiff(DB, mon)) return "";
+    return `。先生方のページはまだ「${J.pubName(last)}」です。直し終わったら「${J.pubName(J.nextPub(DB, mon, "final"))}として見せる」を`;
+  }
   /* ---------- 先生方のページに見せる版と、先生方の確認 ---------- */
   function pubBar(mon) {
     const pubs = J.pubsOf(DB, mon), last = pubs[pubs.length - 1];
@@ -2636,14 +2758,16 @@ ${text}`;
     const nm = (x) => J.pubName(x);
     let h = `<div class="card pub-bar"><div class="bar"><b>先生方のページ</b>`;
     if (last) {
-      const diff = J.pubDiff(DB, mon), ch = J.checksOf(DB, mon, last.n), teachers = DB.masters.teachers;
+      const diff = J.pubDiff(DB, mon), teachers = DB.masters.teachers;
+      const ch = Object.fromEntries(teachers.map((t) => [t.id, J.checkOfPub(DB.masters, pubs, DB.chks, mon, last.n, t.id)]));
       const done = teachers.filter((t) => ch[t.id]), yet = teachers.filter((t) => !ch[t.id]);
+      const stale = diff && last.kind !== "確認";
       h += `<span class="pub-ver pv-${esc(last.kind)}">${esc(nm(last))}</span><span class="note">を見せています（${esc((last.at || "").replace("T", " ").slice(5, 16))}${last.by ? " " + esc(last.by) : ""}）</span>
-        ${diff ? `<span class="pub-diff">そのあと ${diff}か所 変わっています</span>` : `<span class="note">いまの時間割と同じです</span>`}
+        ${stale ? `<span class="pub-diff pub-stale">そのあと ${diff}か所 変わっています。先生方のページはまだ前のままです →「${esc(nm(nf))}として見せる」</span>` : diff ? `<span class="pub-diff">そのあと ${diff}か所 変わっています</span>` : `<span class="note">いまの時間割と同じです</span>`}
         <details class="pub-chk"><summary>確認 <b>${done.length}</b>／${teachers.length}人</summary><div class="help-pop">
-          <div><b>確認済み</b>：${done.length ? done.map((t) => `${esc(t.name)}<span class="note">（${esc(String(ch[t.id].at).slice(5, 16))}）</span>`).join("、") : "まだいません"}</div>
+          <div><b>確認済み</b>：${done.length ? done.map((t) => `${esc(t.name)}<span class="note">（${ch[t.id].carried ? "前の版で確認・自分の行は変わらず" : esc(String(ch[t.id].at).slice(5, 16))}）</span>`).join("、") : "まだいません"}</div>
           <div class="mt"><b>まだ</b>：${yet.length ? esc(yet.map((t) => t.name).join("、")) : "全員確認しました"}</div>
-          <div class="note mt">確認の印は版ごとです。新しい版を見せると、先生方はもう一度確認します。</div></div></details>`;
+          <div class="note mt">確認の印は版ごとです。改訂版では、自分の行（授業・予定・不在）が変わった先生だけ、もう一度確認します。行事やコマ数が変わったときは全員です。</div></div></details>`;
     } else h += `<span class="note">まだ見せていません（先生方のページには出ません）</span>`;
     h += `<span class="grow"></span>
       ${nc ? `<button class="btn" id="pub-check" title="わかばを入れる前・途中の版として見せます。配布の控え（印刷の版）にはなりません">${esc(nm(nc))}として見せる</button>` : ""}
@@ -2671,8 +2795,8 @@ ${text}`;
     const wishes = J.wishesOf(DB, mon);
     const nSlot = Object.keys(DB.slots).filter((k) => dates.includes(k.slice(0, 10))).length;
     const st = [
-      ["fuzai", "不在・行事を読み込む（不在アプリに入れていない先生は、先生の欄を押して 0 キーで不在）", !!DB.absences?.[`${mon}|fuzai`]],
-      ["wish", "希望タブで Chat を貼って「読み取る」→ カードを「反映」", wishes.length > 0 && !wishes.some((x) => x.status === "未")],
+      ["fuzai", "不在・行事を読み込む（不在と時間割の希望が一緒に入ります。不在アプリに入れていない先生は、先生の欄を押して 0 キーで不在）", !!DB.absences?.[`${mon}|fuzai`]],
+      ["wish", "希望タブでカードを確かめて「反映」（Chat に書いた先生がいれば、その文を貼って「読み取る」）", wishes.length > 0 && !wishes.some((x) => x.status === "未")],
       ["seisei", "自動で組むアプリを開く →（台帳から自動で読みます）組む →「台帳へ送る」→ この画面に戻る", nSlot > 0],
       ["", "この画面で確かめて直す（下の「確かめてほしいところ」）", false],
       ["pubchk", "（必要なら）先生方に確認版を見せる", J.pubsOf(DB, mon).length > 0],
@@ -2755,7 +2879,32 @@ ${text}`;
     }
     return u;
   }
+  /**
+   * 台帳を開いたとき1回だけ：今週・来週のうち、不在アプリを読んだことのある週を見に行き、
+   * 前に読み込んだあとで不在・希望が変わっていれば右上に知らせる（取り込むのは本人が押してから）
+   */
+  async function checkFuzaiNews() {
+    if (!DB || role() !== "owner") return;
+    const u = localStorage.getItem(LS_FUZAI); if (!u) return;
+    const m0 = J.mondayOf(J.today());
+    state.fuzaiNews = {};
+    for (const mon of [m0, J.addDays(m0, 7)]) {
+      if (!DB.weeks[mon] || !DB.absences?.[`${mon}|fuzai`]) continue;
+      try {
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+        const resp = JSON.parse(await (await fetch(`${u}?api=absence&monday=${encodeURIComponent(mon)}`, { signal: ctl.signal })).text());
+        clearTimeout(tm);
+        if (!resp.ok) continue;
+        const { info } = J.fromFuzai(DB, mon, resp, { withDays: false });
+        const wi = resp.wishes ? J.fromFuzaiWishes(DB, mon, resp.wishes) : null;
+        const parts = [info.added.length && `不在が増えた ${info.added.length}コマ`, info.removed.length && `不在が減った ${info.removed.length}コマ`, wi && (wi.add + wi.upd + wi.del) && `希望 ${wi.add + wi.upd + wi.del}件`].filter(Boolean);
+        if (parts.length) state.fuzaiNews[mon] = parts.join("・");
+      } catch (e) { /* つながらないときは何も出さない */ }
+    }
+    setStatus();
+  }
   async function readFuzai(mon) {
+    if (state.fuzaiNews?.[mon]) { delete state.fuzaiNews[mon]; setStatus(); }
     const u = fuzaiUrl(false); if (!u) return;
     const btn = $("#wk-fuzai"); if (btn) { btn.disabled = true; btn.textContent = "読み込み中…"; }
     let resp;
@@ -2764,15 +2913,32 @@ ${text}`;
     if (!resp.ok) { alert("読み込めませんでした：" + (resp.error || "")); renderWeek(); return; }
     const { info } = J.fromFuzai(DB, mon, resp, { withDays: false });
     let withDays = false;
-    if (info.dayDiffs.length) withDays = confirm(`行事予定と台帳で違うところがあります。\n${info.dayDiffs.map((d) => `${md(d.date)} ${d.field}：${d.before || "（なし）"} → ${d.after}`).join("\n")}\n\n行事・コマ数も行事予定に合わせますか？（キャンセル＝不在だけ読み込む）`);
-    else if (!resp.days) toast("行事は返ってきませんでした（不在アプリの更新前）。不在だけ読み込みます");
+    if (info.dayDiffs.length) {
+      // 日・項目ごとに選ぶ（台帳で書き足した行事を、ほかの日のコマ数を合わせたいだけで消さない）。
+      // 最初から印を付けておくのは、台帳の側が空のもの（行事予定から足すだけ）とコマ数・休み
+      withDays = await pickDialog("行事予定と台帳で違うところがあります", "行事予定に合わせるものに印を付けて「合わせる」。印のないものは台帳のままです。",
+        info.dayDiffs.map((d) => ({ id: `${d.date}|${d.field}`, on: d.field !== "行事" || !d.before, html: `<b>${md(d.date)}（${J.dowOf(d.date)}）${esc(d.field)}</b>：<span class="note">台帳</span> ${esc(d.before === "" ? "（なし）" : d.before)} → <span class="note">行事予定</span> ${esc(d.after)}` })),
+        "合わせる", "不在だけ読み込む");
+      if (withDays && !withDays.length) withDays = false;
+    } else if (!resp.days) toast("行事は返ってきませんでした（不在アプリの更新前）。不在だけ読み込みます");
     const { changes } = J.fromFuzai(DB, mon, resp, { withDays });
+    // 前に読み込んだあとで増えた不在（組んだあと・見せたあとに先生が足した分）を知らせる
+    const tn = (x) => `${J.teacherName(DB, x.tid)} ${J.dowOf(x.date)}${x.p}`;
+    const lessonAt = (x) => DB.masters.classes.some((c) => (J.teachersOf(DB, x.date, c.id, x.p) || []).includes(x.tid));
+    const shown = J.pubsOf(DB, mon).length > 0 || (DB.weeks[mon]?.pubRev || 0) > 0;
+    if (!info.first && (info.added.length || info.removed.length)) {
+      const hit = info.added.filter(lessonAt);
+      alert(`前に読み込んだあとで、不在が変わっています${shown ? "（先生方に見せたあとの変更です）" : ""}。\n`
+        + (info.added.length ? `\n増えた：${info.added.map(tn).join("、")}` : "")
+        + (info.removed.length ? `\n減った：${info.removed.map(tn).join("、")}` : "")
+        + (hit.length ? `\n\n⚠ 授業が入っているコマに不在が入りました：${hit.map(tn).join("、")}\n週の表で直してください。` : ""));
+    }
     // 時間割の希望（不在アプリに希望の欄があるときだけ）は、希望タブのカードにする
     const wi = resp.wishes ? J.fromFuzaiWishes(DB, mon, resp.wishes) : null;
     try {
       J.applyBatch(DB, { type: "fuzai", changes: changes.concat(wi ? wi.changes : []), by: user(), reason: `不在コマ入力アプリから（${info.label || mon}）` });
       const wmsg = wi && (wi.add || wi.upd || wi.del) ? `・希望カード ${[wi.add && `新しく${wi.add}件`, wi.upd && `直した${wi.upd}件`, wi.del && `消した${wi.del}件`].filter(Boolean).join("・")}（希望タブ）` : "";
-      if (save()) toast(`不在 ${info.n}コマを読み込みました${wmsg}${info.notDone.length ? `（入力完了でない先生：${info.notDone.join("・")}）` : ""}`);
+      if (save()) toast(`不在 ${info.n}コマを読み込みました${wmsg}${info.notDone.length ? `（入力完了でない先生：${info.notDone.join("・")}）` : ""}${info.missing.length ? `（不在アプリにいない先生：${info.missing.join("・")}）` : ""}`);
       const unk = [...new Set(info.unknown.concat(wi ? wi.unknown : []))];
       if (unk.length) alert(`台帳にいない先生の分は、先生が分からないまま読みました（不在は読んでいません）：${unk.join("・")}`);
     } catch (e) { alert(e.message); }
@@ -2790,14 +2956,16 @@ ${text}`;
     const mon = state.wishWeek, owner = role() === "owner";
     const list = J.wishesOf(DB, mon);
     const T = DB.masters.teachers, C = DB.masters.classes, days = [0, 1, 2, 3, 4].map((i) => J.addDays(mon, i));
-    let h = `<div class="card"><b>Chat の時間割希望を読み取る</b>
-      <ol class="note"><li>Google Chat で「〇月第〇週…時間割希望受け付けます」のスレッドを開き、返信を全部選んでコピー</li><li>下に貼って「読み取る」→ 希望カードになる（週は見出しから決まります）</li><li>カードを確かめて「反映」：空けて→不在、入れて→そのコマに固定、なし・担当→その週の調整</li><li>不在コマ入力アプリの「時間割の希望」に入った分は、週の表の「不在・行事を読み込む」で一緒にカードになります（[不在アプリ] と付きます）</li></ol>
+    let h = `<div class="card"><b>時間割の希望</b>
+      <p class="note">希望は<b>不在コマ入力アプリの「時間割の希望」</b>に書いてもらいます。週の表の「不在・行事を読み込む」で、下の希望カードになります（[不在アプリ] と付きます）。カードを確かめて「反映」：空けて→不在、入れて→そのコマに固定、なし・担当→その週の調整。</p>
       <div class="bar"><label>週 <select id="wi-mon">${mons.map((m) => `<option value="${m}" ${m === mon ? "selected" : ""}>${esc(cat[m] ? `第${cat[m].no ?? "?"}週　${J.wl(cat[m].label)}` : weekTitle(m))}</option>`).join("")}</select></label>
       <span class="note">${DB.weeks[mon] ? "" : "この週はまだ台帳にありません（「なし」「担当」の反映には週が要ります）"}</span></div>
+      <details ${state.wishText ? "open" : ""}><summary class="note">予備：Google Chat に書かれた希望を貼って読み取る</summary>
+      <ol class="note"><li>Google Chat で「〇月第〇週…時間割希望受け付けます」のスレッドを開き、返信を全部選んでコピー</li><li>下に貼って「読み取る」→ 希望カードになる（週は見出しから決まります）</li></ol>
       <textarea id="wi-text" rows="6" placeholder="ここに Chat の文章を貼り付け">${esc(state.wishText || "")}</textarea>
       <div class="bar">${owner ? `<button class="btn primary" id="wi-read">読み取る</button>` : ""}
       <button class="btn" id="wi-ai">AI に頼む依頼文をコピー</button>${owner ? `<button class="btn" id="wi-aijson">AI の返事（JSON）を読む</button>` : ""}
-      <span class="note">AI は使わなくても読み取れます。読めない書き方が多いときに、お好きな AI に依頼文を貼り、返事を読み込めます。</span></div></div>`;
+      <span class="note">AI は使わなくても読み取れます。読めない書き方が多いときに、お好きな AI に依頼文を貼り、返事を読み込めます。</span></div></details></div>`;
     if (state.wishSkipped?.length) h += `<details class="card"><summary class="note">読み取れなかった行 ${state.wishSkipped.length}件</summary><ul class="note">${state.wishSkipped.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`;
     const stCls = { 未: "st-open", 反映: "st-done", 見送り: "st-skip", メモ: "st-memo" };
     h += `<div class="card"><b>希望カード ${list.length}件</b>（未対応 ${list.filter((w) => w.status === "未").length}）`;
@@ -2805,7 +2973,7 @@ ${text}`;
     for (const w of list) {
       const lack = J.lacks(w), dis = !owner || w.status === "反映" ? "disabled" : "";
       const chk = (name, vals, cur, lab) => vals.map((v, i) => `<label class="ck"><input type="checkbox" data-f="${name}" value="${esc(v)}" ${cur.includes(v) ? "checked" : ""} ${dis}>${esc(lab ? lab(v, i) : v)}</label>`).join("");
-      h += `<div class="wish ${stCls[w.status] || ""}" data-id="${w.id}"><div class="bar"><b>${esc(w.by ? J.teacherName(DB, w.by) : "（送り主不明）")}</b><span class="grow">${esc(w.text)}</span><span class="wst">${esc(w.status)}</span></div>
+      h += `<div class="wish ${stCls[w.status] || ""}" data-id="${w.id}"><div class="bar"><b>${esc(w.by ? J.teacherName(DB, w.by) : "（送り主不明）")}</b><span class="grow">${esc(w.text)}</span><span class="wst">${esc(w.status)}</span>${w.redo && w.status === "未" ? `<span class="wst redo" title="${esc(w.redo)}">書き直し</span>` : ""}</div>
         <div class="bar wf"><label>種類 <select data-f="kind" ${dis}>${J.WISH_KINDS.map((k) => `<option ${w.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>
         <span>日 ${chk("dates", days, w.dates, (d, i) => "月火水木金"[i])}</span><span>限 ${chk("periods", [1, 2, 3, 4, 5, 6], w.periods)}</span>
         <span>クラス ${chk("classes", C.map((c) => c.id), w.classes, (id) => J.classById(DB, id)?.name || id)}</span></div>
@@ -2982,7 +3150,7 @@ ${text}`;
       <button class="btn mini" data-ab="one">このコマを不在に</button><button class="btn mini" data-ab="after" ${+p >= 6 ? "disabled" : ""}>${p}限から後ろを不在に</button><button class="btn mini" data-ab="day">この日1日を不在に</button>
       <button class="btn mini" data-ab="off" ${g?.absent ? "" : "disabled"}>このコマの不在を外す</button><button class="btn mini" data-ab="dayoff">この日の不在を外す</button></div>
       <div class="note">別室対応は水色、部会は緑で印刷します。<br>
-      不在は、不在コマ入力アプリに入れていない先生の分をここで入れます（自動で組むアプリにも渡ります）。不在アプリから来た不在を外しても、もう一度「不在・行事を読み込む」と戻ります。</div></div>`;
+      不在は、不在コマ入力アプリに入れていない先生の分をここで入れます（自動で組むアプリにも渡ります）。不在アプリから来た不在を外すと台帳が覚えておき、読み込み直しても戻しません（先生が不在アプリで消せば、その印も消えます）。</div></div>`;
   }
   /** 先生の不在を台帳で入れる・外す。how = one|after|day|off|dayoff|toggle */
   function setAbsentAt(tk, how) {
@@ -3011,7 +3179,7 @@ ${text}`;
       try {
         const r = fn(reason);
         if (!r.batch) { toast("変わるところがありません"); return; }
-        if (save()) { toast(`記録しました（${r.entries.length}コマ）`); state.sel = []; setStatus(); renderWeek(); }
+        if (save()) { toast(`記録しました（${r.entries.length}コマ）${staleNote(state.week)}`); state.sel = []; setStatus(); renderWeek(); }
       } catch (e) { alert(e.message); }
     };
     if ($("#ed-swap")) $("#ed-swap").onclick = () => run((reason) => J.swapSlots(DB, state.sel[0], state.sel[1], { reason, by: user() }));
@@ -3192,7 +3360,9 @@ ${text}`;
     if (r) { state.reason = { week: state.week, text: r }; return r; }
     if (!J.needsReason(DB, key)) return "";
     if (state.reason?.week === state.week && state.reason.text) return state.reason.text;
-    r = (prompt("配布済みの週です。変える理由を書いてください\n（この週で続けて変える分にも同じ理由を使います。変えるときは理由の欄を書きかえてください）", "") || "").trim();
+    const lastPub = J.pubsOf(DB, state.week).pop();
+    const remind = lastPub && lastPub.kind !== "確認" ? `\n\n※先生方のページは「${J.pubName(lastPub)}」のままです。直し終わったら、週の表の「${J.pubName(J.nextPub(DB, state.week, "final"))}として見せる」を押してください。` : "";
+    r = (prompt("配布済みの週です。変える理由を書いてください\n（この週で続けて変える分にも同じ理由を使います。変えるときは理由の欄を書きかえてください）" + remind, "") || "").trim();
     if (!r) return null;
     state.reason = { week: state.week, text: r };
     return r;
@@ -3285,7 +3455,7 @@ ${text}`;
       <button class="btn primary" id="pr-go">印刷する</button>
       <label>表示 <input type="range" id="pr-zoom" min="0.35" max="1" step="0.05" value="${state.zoom || 0.62}"></label></div>`;
     if (k === "teacher") h += `<div class="bar no-print"><label class="grow">ひとこと欄 <input id="pr-foot" value="${esc(w?.footer || "")}" placeholder="例：12月に入り、ぐっと寒くなりましたね…"></label>
-      <button class="btn" id="pr-pub">配布した版として控える（${esc(J.pubName(J.nextPub(DB, mon, "final")))}として先生方のページにも出す）</button><span class="note">いまの版：${w?.pubRev ? (w.pubRev === 1 ? "初版" : "改訂版" + (w.pubRev - 1)) + "（" + esc((w.pubAt || "").replace("T", " ").slice(0, 16)) + "）" : "まだ控えていません"}。控えると、この後の変更が「変更のお知らせ」で黄色になり、次に控えると「改訂版」と印刷されます。</span></div>`;
+      <button class="btn" id="pr-pub">配布した版として控える（${esc(J.pubName(J.nextPub(DB, mon, "final")))}として先生方のページにも出す）</button><span class="note">いまの版：${w?.pubRev ? J.pubName(w.pubRev === 1 ? { kind: "完成" } : { kind: "改訂", num: w.pubRev - 1 }) + "（" + esc((w.pubAt || "").replace("T", " ").slice(0, 16)) + "）" : "まだ控えていません"}。控えると、この後の変更が「変更のお知らせ」で黄色になり、次に控えると「改訂版」と印刷されます。</span></div>`;
     if (k === "student") {
       const cp = state.printCopies, nOf = (id) => Math.max(1, +cp[id] || 1);
       const total = state.printClasses.reduce((a, id) => a + nOf(id), 0), noCount = DB.masters.classes.filter((c) => !(+c.count > 0)).map((c) => c.name);
@@ -3306,7 +3476,20 @@ ${text}`;
     if ($("#pr-all")) $("#pr-all").onclick = () => { state.printCopies = Object.fromEntries(DB.masters.classes.filter((c) => +c.count > 0).map((c) => [c.id, Math.min(60, +c.count)])); renderPrint(); };
     sec.querySelectorAll(".pr-cls").forEach((x) => x.onchange = () => { state.printClasses = [...sec.querySelectorAll(".pr-cls:checked")].map((y) => y.value); renderPrint(); });
     $("#pr-zoom").oninput = (e) => { state.zoom = +e.target.value; $("#print-root").style.setProperty("--pv-zoom", state.zoom); };
-    $("#pr-go").onclick = () => window.print();
+    $("#pr-go").onclick = () => {
+      // 変更のお知らせ・先生用を配るのに、先生方のページが前の版のままなら声をかける
+      // 変更のお知らせは「前の版との差」を黄色にするので、印刷のあとに聞く（先に出すと差が消える）
+      const last = J.pubsOf(DB, mon).pop();
+      const stale = () => k !== "student" && last && last.kind !== "確認" && J.pubDiff(DB, mon);
+      const ask = (when) => {
+        const name = J.pubName(J.nextPub(DB, mon, "final"));
+        if (!confirm(`先生方のページは「${J.pubName(last)}」のままで、そのあとの変更が出ていません。\n${when}「${name}」として先生方のページに出しますか？\n（キャンセル＝出さない）`)) return;
+        try { J.showWeek(DB, mon, "final", { by: user() }); if (save()) { toast(`「${name}」を先生方のページに出しました`); setStatus(); renderPrint(); } } catch (e) { alert(e.message); }
+      };
+      if (k === "teacher" && stale()) ask("印刷の前に");
+      window.print();
+      if (k === "notice" && stale()) ask("印刷できたら、");
+    };
     if ($("#pr-foot")) $("#pr-foot").onchange = (e) => { const r = J.setWeek(DB, mon, { footer: e.target.value.trim() }, { by: user() }); if (r.batch) save(); renderPrint(); };
     if ($("#pr-pub")) $("#pr-pub").onclick = () => {
       const open = J.wishesOf(DB, mon).filter((w) => w.status === "未").length;
@@ -3766,7 +3949,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 22:59:10";
+  const BUILD = "2026-12-05 00:12:50";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
@@ -3800,6 +3983,7 @@ ${text}`;
   window.addEventListener("hashchange", () => { LINK_URL = linkUrl(); if (LINK_URL) { if (tab === "data") renderData(); else document.querySelector('[data-tab="data"]').click(); } });
   renderAll();
   if (DB?.meta?.shared) SYNC.start();
+  setTimeout(checkFuzaiNews, 2500);
 })();
 </script>
 </body>
