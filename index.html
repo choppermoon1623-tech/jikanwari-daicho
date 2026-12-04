@@ -2099,16 +2099,19 @@ ${text}`;
     return h;
   }
 
-  /* ---------- 先生用（1枚） ---------- */
-  function teacherPage(db, monday) {
-    const w = db.weeks[monday] || {};
+  /**
+   * 先生用の上の表（クラスの行＋先生の行）。印刷と先生方の閲覧ページで共通。
+   * opts.base：比べる形（変わったコマを黄色に）／opts.focus：先生の id（その先生の行だけ出し、クラスの行でその先生の授業を目立たせる）
+   */
+  function teacherTable(db, monday, opts) {
+    opts = opts || {};
     const dates = J.datesOfWeek(db, monday);
     const grid = J.teacherGrid(db, monday);
-    const base = J.firstBaseDB(db, monday);   // 最初に配った形（時数確認用：変わったコマを黄色に）
-    let nChg = 0;
+    const base = opts.base || null, focus = opts.focus || "", fg = focus ? grid[focus] || {} : null;
+    let nChg = 0, nMine = 0;
     const classes = db.masters.classes, normal = classes.filter((c) => c.kind === "通常"), special = classes.filter((c) => c.kind !== "通常");
-    let h = `<div class="page tp"><div class="tp-title">${esc(reiwa(db))}　${esc(J.wl(w.label))}<span class="rev">${esc(revText(w))}</span></div>
-      <table class="tp-t"><colgroup><col class="c0">${dates.map(() => "<col><col><col><col><col><col>").join("")}</colgroup>
+    const teachers = focus ? db.masters.teachers.filter((t) => t.id === focus) : db.masters.teachers;
+    let h = `<table class="tp-t ${focus ? "focus" : ""}"><colgroup><col class="c0">${dates.map(() => "<col><col><col><col><col><col>").join("")}</colgroup>
       <tr class="r-date"><th>日</th>${dates.map((d) => `<td colspan="6" class="sep">${md(d)}</td>`).join("")}</tr>
       <tr class="r-dow"><th>曜日</th>${dates.map((d) => `<td colspan="6" class="sep">${J.dowOf(d)}</td>`).join("")}</tr>
       <tr class="r-ev"><th>行事等</th>${dates.map((d) => `<td colspan="6" class="sep">${evBoth(db.days[d])}</td>`).join("")}</tr>
@@ -2125,7 +2128,9 @@ ${text}`;
           let chg = false;
           if (base) { const was = J.offDay(base, d, c.id) || J.offPeriod(base, d, p) ? null : base.slots[k]; chg = shown(now) !== shown(was) || (now?.sub || "") !== (was?.sub || ""); }
           if (chg) nChg++;
-          r += `<td class="${p === 1 ? "sep" : ""} ${t.length > 2 ? "s3" : ""} ${off ? "nop" : ""} ${chg ? "chg" : ""}">${tate(t.slice(0, 3))}</td>`;
+          const mine = fg && !off && (fg[`${d}|${p}`]?.classes || []).includes(c.id);
+          if (mine) nMine++;
+          r += `<td class="${p === 1 ? "sep" : ""} ${t.length > 2 ? "s3" : ""} ${off ? "nop" : ""} ${chg ? "chg" : ""} ${mine ? "mine" : ""}">${tate(t.slice(0, 3))}</td>`;
         }
       }
       return r + "</tr>";
@@ -2133,11 +2138,11 @@ ${text}`;
     for (const c of normal) h += classRow(c);
     h += `<tr class="r-gap"><th></th><td colspan="${dates.length * 6}"></td></tr>`;
     for (const c of special) h += classRow(c);
-    db.masters.teachers.forEach((t, ti) => {
-      const lk = J.teacherLook(db, ti);
-      h += `<tr class="r-t ${lk.groupEnd ? "gend" : ""} ${ti === 0 ? "tfirst" : ""}" style="--tc:${lk.color}"><th>${esc(t.name)}</th>`;
+    teachers.forEach((t, ti) => {
+      const lk = J.teacherLook(db, db.masters.teachers.indexOf(t));
+      h += `<tr class="r-t ${lk.groupEnd && !focus ? "gend" : ""} ${ti === 0 ? "tfirst" : ""}" style="--tc:${lk.color}"><th>${esc(t.name)}</th>`;
       for (const d of dates) {
-        if (db.days[d]?.holiday) { h += t === db.masters.teachers[0] ? `<td colspan="6" rowspan="${db.masters.teachers.length}" class="sep hol"></td>` : ""; continue; }
+        if (db.days[d]?.holiday) { h += ti === 0 ? `<td colspan="6" rowspan="${teachers.length}" class="sep hol"></td>` : ""; continue; }
         for (let p = 1; p <= 6; p++) {
           const cell = grid[t.id]?.[`${d}|${p}`];
           let cls = p === 1 ? "sep" : "", txt = "";
@@ -2152,6 +2157,18 @@ ${text}`;
       h += "</tr>";
     });
     h += `</table>`;
+    return { html: h, nChg, nMine };
+  }
+
+  /* ---------- 先生用（1枚） ---------- */
+  function teacherPage(db, monday) {
+    const w = db.weeks[monday] || {};
+    const dates = J.datesOfWeek(db, monday);
+    const base = J.firstBaseDB(db, monday);   // 最初に配った形（時数確認用：変わったコマを黄色に）
+    const classes = db.masters.classes, normal = classes.filter((c) => c.kind === "通常"), special = classes.filter((c) => c.kind !== "通常");
+    const tt = teacherTable(db, monday, { base });
+    const nChg = tt.nChg;
+    let h = `<div class="page tp"><div class="tp-title">${esc(reiwa(db))}　${esc(J.wl(w.label))}<span class="rev">${esc(revText(w))}</span></div>` + tt.html;
     // 週計・累計（通常学級）。月をまたぐ週は月ごとに2段、最初に配った形から増減した週計は黄色に小さく ±
     const last = dates[dates.length - 1];
     const subs = [...J.COUNT_SUBS, "行事", "総時数"];
@@ -2273,7 +2290,7 @@ ${text}`;
     return h + `</div>`;
   }
 
-  window.JKP = { studentPages, teacherPage, changeNotice };
+  window.JKP = { studentPages, teacherPage, teacherTable, changeNotice, reiwa, revText };
 })();
 
 /* ===== ui/app.js ===== */
@@ -3623,7 +3640,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-04 21:59:18";
+  const BUILD = "2026-12-04 22:34:44";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
