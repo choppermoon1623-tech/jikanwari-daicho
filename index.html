@@ -1508,7 +1508,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 /* ===== core/wakaba.js ===== */
-/* core/wakaba.js — わかば（特支）：交流先と同じ教科を写す（O キー）・入力の依頼と完了・わかばの合言葉で書ける範囲 */
+/* core/wakaba.js — わかば（特支）：交流先と同じ教科を写す（K キー）・入力の依頼と完了・わかばの合言葉で書ける範囲 */
 (function (root) {
   const M = (typeof module !== "undefined" && module.exports) ? require("./model.js") : root.JK;
   const O = (typeof module !== "undefined" && module.exports) ? require("./ops.js") : root.JK;
@@ -1520,6 +1520,15 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     return c && c.base && c.kind !== "通常" ? M.slotKey(date, c.base, p) : null;
   }
   const specials = (db) => db.masters.classes.filter((c) => c.kind !== "通常" && c.base);
+  /**
+   * わかば担当の先生（担当表で特支のクラスだけを受け持つ先生。設定で wakaba: true/false にすればそちらを優先）。
+   * この先生たちの欄は、わかばの合言葉でも授業の有無にかかわらず表示を書きかえられる
+   */
+  function wakabaTeachers(db) {
+    const m = db.masters || {}, sp = new Set((m.classes || []).filter((c) => c.kind !== "通常").map((c) => c.id)), kinds = {};
+    (m.assign || []).forEach((a) => (a.teachers || []).forEach((t) => { (kinds[t] = kinds[t] || new Set()).add(sp.has(a.cls) ? "sp" : "n"); }));
+    return new Set((m.teachers || []).filter((t) => t.wakaba === true || (t.wakaba !== false && kinds[t.id] && !kinds[t.id].has("n"))).map((t) => t.id));
+  }
 
   /** 1コマを交流先と同じ教科にする（その時の写し。あとで交流先が変わっても自動では変わらない） */
   function setFollow(db, key, opt = {}) {
@@ -1543,9 +1552,9 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     if (role !== "wakaba") return false;
     const kind = entry.kind || "slot";
     if (kind === "slot") return O.isSpecial(db, M.parseKey(entry.key).cls);
-    if (kind === "duty") {   // 表示の書きかえだけ（予定などは変えない）。わかばの授業がある時間だけ
-      const [date, p] = String(entry.key).split("|");
-      if (!specials(db).some((c) => db.slots[M.slotKey(date, c.id, +p)]?.sub)) return false;
+    if (kind === "duty") {   // 表示の書きかえだけ（予定などは変えない）。わかばの授業がある時間か、わかば担当の先生の欄だけ
+      const [date, p, tid] = String(entry.key).split("|");
+      if (!wakabaTeachers(db).has(tid) && !specials(db).some((c) => db.slots[M.slotKey(date, c.id, +p)]?.sub)) return false;
       const a = entry.before || {}, b = entry.after || {};
       const noDuty = !a.label && !b.label;   // 予定の無い欄に表示だけ置くときは kind（「表示」）も付く
       return Object.keys(Object.assign({}, a, b)).every((f) => f === "show" || ((f === "kind" || f === "label") && noDuty) || O.same(a[f], b[f]));
@@ -1558,7 +1567,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     return false;
   }
 
-  const api = { baseKey, setFollow, setWakabaStatus, canWrite };
+  const api = { baseKey, wakabaTeachers, setFollow, setWakabaStatus, canWrite };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -2903,7 +2912,7 @@ ${text}`;
       ${r === "owner" && w.wakaba !== "asked" ? `<button class="btn" id="wak-ask">わかばの入力をお願いする</button>` : ""}
       ${r === "wakaba" && w.wakaba !== "done" ? `<button class="btn primary" id="wak-done">入力完了</button>` : ""}
       ${r === "wakaba" ? `<span class="note">わかばのコマを1つ押して、教科を打って Enter（自立・じりつ・自 など）か、下のキーで入れます。</span>` : ""}</div>
-      <div class="keymap">${KEYORDER.split("").map((k) => `<span class="kchip ro ${"tyui".includes(k) ? "k-wak" : ""}"><kbd>${k.toUpperCase()}</kbd>${KEYSUB[k]}</span>`).join("")}<span class="kchip ro k-wak"><kbd>O</kbd>交流先と同じ</span><span class="kchip ro"><kbd>Del</kbd>空にする</span><span class="kchip ro"><kbd>←→↑↓</kbd>移動</span></div>`;
+      <div class="keymap">${KEYORDER.split("").map((k) => `<span class="kchip ro ${"tyui".includes(k) ? "k-wak" : ""}"><kbd>${k.toUpperCase()}</kbd>${KEYSUB[k]}</span>`).join("")}<span class="kchip ro k-wak"><kbd>K</kbd>交流先と同じ</span><span class="kchip ro"><kbd>Del</kbd>空にする</span><span class="kchip ro"><kbd>←→↑↓</kbd>移動</span></div>`;
     return h + `</div>`;
   }
   function bindWakabaBar(mon) {
@@ -3173,12 +3182,12 @@ ${text}`;
       <div class="bar"><label>打ち込む <input id="ed-type" size="22" placeholder="教科を打って Enter" autocomplete="off"></label>
       <span class="note">数学・数・すうがく など。Enter で入れて右へ。「幌中/道徳」で表示名と教科をいっしょに、教科でない言葉（例：幌中）は表示名になります。</span></div>
       <div class="keymap"><span class="note">キーで入れる（欄が空のとき）</span>${Object.entries(KEYSUB).filter(([, sb]) => subjectsFor(cls).includes(sb)).sort(([a], [b]) => KEYORDER.indexOf(a) - KEYORDER.indexOf(b)).map(([k, sb]) =>
-        `<button class="kchip sub-${sb}" data-ks="${k}" title="押しても入ります"><kbd>${k === "0" ? "0" : k.toUpperCase()}</kbd>${sb}</button>`).join("")}${J.baseKey(DB, a) ? `<button class="kchip k-wak" data-ks="o" title="押しても入ります"><kbd>O</kbd>交流先と同じ</button>` : ""}<span class="kchip ro"><kbd>Del</kbd>空にする</span><span class="kchip ro"><kbd>←→↑↓</kbd>移動</span></div>
+        `<button class="kchip sub-${sb}" data-ks="${k}" title="押しても入ります"><kbd>${k === "0" ? "0" : k.toUpperCase()}</kbd>${sb}</button>`).join("")}${J.baseKey(DB, a) ? `<button class="kchip k-wak" data-ks="k" title="押しても入ります"><kbd>K</kbd>交流先と同じ</button>` : ""}<span class="kchip ro"><kbd>Del</kbd>空にする</span><span class="kchip ro"><kbd>←→↑↓</kbd>移動</span></div>
       <div class="bar"><label>教科 <select id="ed-sub"><option value="">（空にする）</option>${subjectsFor(cls).map((s) => `<option ${sa?.sub === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
       <label>表示名 <input id="ed-label" size="8" value="${esc(sa?.label || "")}" placeholder="例：幌中"></label>
       ${reasonBox}<button class="btn primary" id="ed-set">変える</button><button class="btn" id="ed-clear">選び直す</button></div>
       <div class="note">表示名は印刷に出す名前で、時数は「教科」で数えます。教科を変えると先生は担当表から決め直します。</div>
-      ${J.baseKey(DB, a) ? `<div class="bar"><button class="btn" id="ed-follow"><kbd>O</kbd> 交流先（${esc(J.classById(DB, J.parseKey(J.baseKey(DB, a)).cls)?.name)}）と同じ教科にする</button><span class="note">その時の教科を写すだけです（あとで交流先が変わっても自動では変わりません）。</span></div>` : ""}
+      ${J.baseKey(DB, a) ? `<div class="bar"><button class="btn" id="ed-follow"><kbd>K</kbd> 交流先（${esc(J.classById(DB, J.parseKey(J.baseKey(DB, a)).cls)?.name)}）と同じ教科にする</button><span class="note">その時の教科を写すだけです（あとで交流先が変わっても自動では変わりません）。</span></div>` : ""}
       ${sa?.sub ? `<div class="bar tch-pick"><span>先生</span>${DB.masters.teachers.map((t) => `<label><input type="checkbox" value="${t.id}" ${J.teachersOf(DB, J.parseKey(a).date, cls, J.parseKey(a).p).includes(t.id) ? "checked" : ""}>${esc(t.name)}</label>`).join("")}
         <button class="btn" id="ed-tch">先生を変える</button><span class="note">${sa.tch ? "担当表と違う先生が付いています" : "担当表どおり"}</span></div>` : ""}</div>`;
   }
@@ -3193,7 +3202,7 @@ ${text}`;
       <div class="bar"><button class="btn primary" id="dy-save">保存する</button><button class="btn" id="ed-clear">閉じる</button>
       <span class="note">「先生のみ」は学年部会など、先生用の印刷・変更のお知らせ・閲覧ページだけに出ます。<br>行事の欄は <kbd>Enter</kbd> で保存して次の日へ（同じ欄に入ったまま）、<kbd>Shift</kbd>＋<kbd>Enter</kbd> で改行。休みの名前（全クラス）や学級閉鎖（クラスごと）を入れると、そのコマは印刷に出ず、<b>時数にも数えません</b>。コマは消えないので、名前を消せば元に戻ります。</span></div></div>`;
   }
-  /** 先生の欄：授業の先生を代える・表示を2行で書きかえる（わかばの合言葉では、わかばの授業がある時間だけ） */
+  /** 先生の欄：授業の先生を代える・表示を2行で書きかえる（わかばの合言葉では、わかばの授業がある時間と、わかば担当の先生の欄） */
   function showPanel(tk, g) {
     const [date, p, tid] = tk.split("|");
     const mine = (g?.classes || []).filter((c) => canSlot(J.slotKey(date, c, +p)));
@@ -3215,8 +3224,8 @@ ${text}`;
     const head = `<div><b>${md(date)}（${J.dowOf(date)}）${p}限　${esc(J.teacherName(DB, tid))}先生</b>
       ${g?.classes.length ? `<span class="note">授業：${esc(shortClasses(g.classes))} ${esc(g.subs.join("・"))}（教科を変えるときはクラスの行で）</span>` : ""}</div>`;
     if (role() !== "owner") {
-      const wak = (g?.classes || []).some((c) => J.isSpecial(DB, c));
-      return `<div class="edit">${head}${wak ? showPanel(tk, g) : `<div class="note">わかばの授業がない時間は、時間割係が直します。</div>`}<div class="bar"><button class="btn" id="ed-clear">閉じる</button></div></div>`;
+      const wak = (g?.classes || []).some((c) => J.isSpecial(DB, c)) || J.wakabaTeachers(DB).has(tid);
+      return `<div class="edit">${head}${wak ? showPanel(tk, g) : `<div class="note">わかばの授業がない時間は、時間割係が直します（わかば担当の先生の欄はいつでも表示を書きかえられます）。</div>`}<div class="bar"><button class="btn" id="ed-clear">閉じる</button></div></div>`;
     }
     const presets = ["別室対応", "教務部会", "指導部会", "1年部会", "2年部会", "3年部会", "運営委員会", "出張", "年休"];
     return `<div class="edit">${head}
@@ -3334,7 +3343,7 @@ ${text}`;
         if (e.isComposing || e.key === "Process") return;
         if (e.key === "Enter") { e.preventDefault(); typeSlot(ty.value); return; }
         if (e.key === "Escape") return;
-        if (ty.value === "" && !e.ctrlKey && !e.metaKey && !e.altKey && (/^Arrow/.test(e.key) || e.key === "Delete" || e.key === "Backspace" || KEYSUB[e.key.toLowerCase()] !== undefined || e.key.toLowerCase() === "o")) classKeys(e);
+        if (ty.value === "" && !e.ctrlKey && !e.metaKey && !e.altKey && (/^Arrow/.test(e.key) || e.key === "Delete" || e.key === "Backspace" || KEYSUB[e.key.toLowerCase()] !== undefined || e.key.toLowerCase() === "k")) classKeys(e);
       };
       // 日本語入力のまま数字を打ったとき（「１」と確定）は、半角のキーと同じにする
       ty.oninput = (e) => { if (!e.isComposing && /^[0-9０-９]$/.test(ty.value)) { const k = ty.value.normalize("NFKC"); ty.value = ""; classKeys({ key: k, preventDefault() {} }); } };
@@ -3413,7 +3422,8 @@ ${text}`;
     if (e.key === "ArrowRight") { e.preventDefault(); step(1); return; }
     if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = classes[ci + (e.key === "ArrowDown" ? 1 : -1)]; if (n) go(date, n.id, p); return; }
-    if (!typed && e.key.toLowerCase() === "o") {
+    // わかばの行は K キー（交流・協力の K）で交流先と同じ教科
+    if (!typed && e.key.toLowerCase() === "k") {
       e.preventDefault();
       const bk = J.baseKey(DB, key);
       if (!bk) { toast(`${J.classById(DB, cls)?.name} には交流先がありません`); return; }
@@ -4041,7 +4051,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-05 01:09:36";
+  const BUILD = "2026-12-05 13:26:55";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
