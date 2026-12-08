@@ -416,6 +416,10 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
 .tp-ann td.pct.over, .tp-ann tr.tot td.pct.over { background: #d92020 !important; color: #fff; }
 .tp-ann td.overn { color: #d92020; text-decoration: underline; }
 .tp-legend span.tlg-over { display: inline-block; padding: 0 .8mm; background: #d92020; color: #fff; font-weight: bold; font-size: 6pt; margin-right: .8mm; }
+
+/* 枠に収める文字（print.js fitText が字の大きさを決める）。.fw は折り返してよい */
+.page .fit { white-space: nowrap; }
+.page .fit.fw { display: block; white-space: normal; }
 </style>
 </head>
 <body>
@@ -2317,6 +2321,48 @@ ${text}`;
     return esc(t.slice(0, 2)) + (t.length > 2 ? "<br>" + esc(t.slice(2, 4)) : "");
   }
 
+  /**
+   * 印刷の文字を枠に収める。.fit の文字を、入っている td の大きさ（CSS で決めた高さ）まで小さくする。
+   * .fit は1行のまま横幅に合わせる。.fit.fw は折り返してよく、高さと横幅に合わせる。
+   * 手で長い表示名を入れても行が伸びず、ページの下が切れない。画面に出ている .page だけ測り、
+   * 印刷のときだけ出る2枚目以降（.dup）には測った結果を写す。
+   */
+  function fitText(root) {
+    if (!root) return;
+    const els = [...root.querySelectorAll(".fit")];
+    els.forEach((e) => { e.style.fontSize = ""; e.style.display = "none"; });   // 中身を消して、枠の本来の大きさを測る
+    const box = new Map();
+    for (const e of els) {
+      const td = e.closest("td");
+      if (!td || !td.offsetWidth || box.has(td)) continue;
+      const cs = getComputedStyle(td);
+      box.set(td, { w: td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h: td.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) });
+    }
+    els.forEach((e) => { e.style.display = ""; });
+    // マスの中身ぜんぶの高さ（1行目の札＋折り返す2行目など）。画面の拡大率に左右されないよう td の大きさとの比で戻す
+    const contentH = (td) => { const r = document.createRange(); r.selectNodeContents(td); const k = td.getBoundingClientRect().height / td.offsetHeight || 1; return r.getBoundingClientRect().height / k; };
+    const fits = (e, b) => (e.classList.contains("fw") ? e.scrollWidth <= b.w + 0.5 && contentH(e.closest("td")) <= b.h + 0.5 : e.offsetWidth <= b.w * 0.97 + 0.5);
+    const over = els.filter((e) => { const b = box.get(e.closest("td")); return b && e.offsetWidth && !fits(e, b); });   // 収まらないものだけ直す
+    over.sort((a, b) => a.classList.contains("fw") - b.classList.contains("fw"));   // 1行のものを先に、折り返すものはその残りの高さで
+    for (const e of over) {
+      const b = box.get(e.closest("td")), fs = parseFloat(getComputedStyle(e).fontSize);
+      if (!e.classList.contains("fw")) {   // 1行なら幅の比でほぼ決まる
+        e.style.fontSize = (fs * b.w * 0.95) / e.offsetWidth + "px";
+        if (fits(e, b)) continue;
+      }
+      let lo = fs * 0.15, hi = fs;          // 収まる大きさの中でいちばん大きいものを探す
+      for (let i = 0; i < 9; i++) {
+        const mid = (lo + hi) / 2; e.style.fontSize = mid + "px";
+        if (fits(e, b)) lo = mid; else hi = mid;
+      }
+      e.style.fontSize = lo + "px";
+    }
+    let last = null;   // 印刷だけで出る同じページ（2枚目以降）に写す
+    for (const pg of root.querySelectorAll(".page")) {
+      if (pg.classList.contains("dup")) { if (last) pg.innerHTML = last.innerHTML; } else last = pg;
+    }
+  }
+
   /* ---------- 生徒用（1クラス1枚） ---------- */
   /** copies：{クラス: 枚数}。2枚目からは同じページを繰り返す（画面では隠し、1枚目に「×枚数」を出す） */
   function studentPages(db, monday, classIds, copies) {
@@ -2340,7 +2386,7 @@ ${text}`;
           if (day.closed?.[id]) { h += p === 1 ? `<td class="hol closed" rowspan="12">${tate(day.closed[id] === "要確認" ? "休み" : day.closed[id])}</td>` : ""; continue; }
           if (J.offPeriod(db, d, p)) { h += `<td class="sub nop"></td>`; continue; }
           const t = shown(db.slots[J.slotKey(d, id, p)]);
-          h += `<td class="sub ${t.length > 2 ? "long" : ""}">${esc(t)}</td>`;
+          h += `<td class="sub ${t.length > 2 ? "long" : ""}"><span class="fit fw">${esc(t)}</span></td>`;
         }
         h += `</tr><tr class="memo-r">`;
         for (const d of dates) if (!J.offDay(db, d, id)) h += `<td class="${J.offPeriod(db, d, p) ? "nop" : ""}"></td>`;
@@ -2400,8 +2446,8 @@ ${text}`;
         for (let p = 1; p <= 6; p++) {
           const cell = grid[t.id]?.[`${d}|${p}`];
           let cls = p === 1 ? "sep" : "", txt = "";
-          if (cell?.show) { const [a, b2 = ""] = cell.show.split("\n"); txt = `<b class="${fitCls(a)}">${esc(a)}</b><br><b class="sh2 ${fitCls(b2)}">${esc(b2)}</b>`; if (cell.duty) cls += cell.duty.kind === "別室" ? " duty" : cell.duty.kind === "部会" ? " meet" : " other"; }
-          else if (cell?.classes.length) { const n = shortCls(db, cell.classes); txt = `<b class="${n.length > 2 ? "s" : ""}">${esc(n)}</b><br><span class="${(cell.shows[0] || "").length > 2 ? "s" : ""}">${esc(cell.shows[0] || "")}</span>`; }
+          if (cell?.show) { const [a, b2 = ""] = cell.show.split("\n"); txt = `<b class="fit ${fitCls(a)}">${esc(a)}</b><br><b class="fit sh2 ${fitCls(b2)}">${esc(b2)}</b>`; if (cell.duty) cls += cell.duty.kind === "別室" ? " duty" : cell.duty.kind === "部会" ? " meet" : " other"; }
+          else if (cell?.classes.length) { const n = shortCls(db, cell.classes); txt = `<b class="fit ${n.length > 2 ? "s" : ""}">${esc(n)}</b><br><span class="fit fw ${(cell.shows[0] || "").length > 2 ? "s" : ""}">${esc(cell.shows[0] || "")}</span>`; }
           else if (cell?.duty) { txt = dutyShort(cell.duty.label); cls += cell.duty.kind === "別室" ? " duty" : cell.duty.kind === "部会" ? " meet" : " other"; }
           if (cell?.absent) cls += " absent";
           if (J.offPeriod(db, d, p)) cls += " nop";
@@ -2544,7 +2590,7 @@ ${text}`;
     return h + `</div>`;
   }
 
-  window.JKP = { studentPages, teacherPage, teacherTable, changeNotice, reiwa, revText };
+  window.JKP = { fitText, studentPages, teacherPage, teacherTable, changeNotice, reiwa, revText };
 })();
 
 /* ===== ui/app.js ===== */
@@ -3578,6 +3624,8 @@ ${text}`;
     const body = k === "teacher" ? P.teacherPage(DB, mon) : k === "student" ? P.studentPages(DB, mon, state.printClasses, state.printCopies) : P.changeNotice(DB, state.printDate);
     h += `<div id="print-root" style="--pv-zoom:${state.zoom || 0.62}">${body}</div>`;
     sec.innerHTML = h;
+    P.fitText($("#print-root"));   // 長い表示名も枠に収める（字の形が読み込めたらもう一度）
+    if (document.fonts) document.fonts.ready.then(() => { if ($("#print-root")?.isConnected) P.fitText($("#print-root")); });
     $("#pr-wk").onchange = (e) => { state.week = e.target.value; renderPrint(); };
     sec.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { state.printKind = b.dataset.pk; renderPrint(); });
     sec.querySelectorAll("[data-pd]").forEach((b) => b.onclick = () => { state.printDate = b.dataset.pd; renderPrint(); });
@@ -4069,7 +4117,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-08 12:26:59";
+  const BUILD = "2026-12-08 20:58:04";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
