@@ -1912,7 +1912,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
   /** カードが台帳を変えるのに足りているか。足りなければ理由の文 */
   function lacks(c) {
     if (c.kind === "空けて") return !c.teachers.length ? "先生が分かりません" : !c.dates.length ? "日が分かりません" : "";
-    if (c.kind === "入れて") return !c.classes.length ? "学年（クラス）が分かりません" : !c.dates.length ? "日が分かりません" : !c.periods.length ? (c.anyPeriod ? "時限はどこでもよい希望です。入れる時限を選んでください" : "時限が分かりません（組むときの参考として残せます）") : !c.sub ? "教科が分かりません" : "";
+    if (c.kind === "入れて") return !c.classes.length ? "学年（クラス）が分かりません" : !c.dates.length ? (c.anyDay ? "曜日はどこでもよい希望です。入れる日を選んでください" : "日が分かりません") : !c.periods.length ? (c.anyPeriod ? "時限はどこでもよい希望です。入れる時限を選んでください" : "時限が分かりません（組むときの参考として残せます）") : !c.sub ? "教科が分かりません" : "";
     if (c.kind === "なし") return !c.classes.length ? "学年が分かりません" : !c.sub ? "教科が分かりません" : "";
     if (c.kind === "担当") return !c.classes.length ? "学年が分かりません" : !c.sub ? "教科が分かりません" : !c.teachers.length ? "先生が分かりません" : "";
     return "メモとして残します";
@@ -2021,15 +2021,17 @@ ${text}`;
       const sub = db.masters.subjects.includes(x.sub) ? x.sub : "";
       const facility = String(x.facility || "").slice(0, 40), note = String(x.text || "").slice(0, 200);
       const anyPeriod = x.anyPeriod === true && !periods.length;   // 先生が「時限はどこでもいい」を選んだ
+      const anyDay = x.anyDay === true && !dates.length;            // 曜日も同じ
       // カードの文：日・時限・クラス・教科など（先生が選んだもの）＋ひとこと
-      const parts = [dates.map((d) => `${dow(d)}(${md(d)})`).join("・"), periods.length ? periods.join("・") + "限" : anyPeriod ? "時限はどこでも" : "", classes.join("・"), sub,
+      const parts = [dates.length ? dates.map((d) => `${dow(d)}(${md(d)})`).join("・") : anyDay ? "曜日はどこでも" : "", periods.length ? periods.join("・") + "限" : anyPeriod ? "時限はどこでも" : "", classes.join("・"), sub,
         teachers.length ? "→ " + teachers.map((t) => M.teacherName(db, t)).join("・") : "", facility].filter(Boolean);
       const text = `[不在アプリ] ${parts.join(" ")}${note ? (parts.length ? "　" : "") + "「" + note + "」" : ""}`;
       const kind = KINDS.includes(x.kind) && x.kind !== "空けて" ? x.kind : "その他";
       const card = { id, week: monday, by, text, kind, dates, periods, classes, teachers, sub, label: "", facility, status: "未", from: "fuzai" };
       if (anyPeriod) card.anyPeriod = true;
+      if (anyDay) card.anyDay = true;
       // 先生が書いた中身の控え。読み直しでは、これが変わったときだけ書き直す（担当がカードで時限を選んでも消さない）
-      card.src = JSON.stringify([x.by, kind, dates, periods, anyPeriod, classes, teachers, sub, facility, note]);
+      card.src = JSON.stringify([x.by, kind, dates, periods, anyPeriod, classes, teachers, sub, facility, note].concat(anyDay ? ["anyDay"] : []));
       const cur = db.wishes?.[id];
       if (cur && (cur.src ? cur.src === card.src : same(cur, card))) continue;
       // 反映・メモにしたあとで先生が書き直した：もう一度「未」にし、前に反映した分が残っていることを印で知らせる
@@ -4130,7 +4132,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-08 21:58:41";
+  const BUILD = "2026-12-08 22:04:01";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
