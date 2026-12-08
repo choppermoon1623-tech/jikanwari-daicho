@@ -420,6 +420,8 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
 /* 枠に収める文字（print.js fitText が字の大きさを決める）。.fw は折り返してよい */
 .page .fit { white-space: nowrap; }
 .page .fit.fw { display: block; white-space: normal; }
+/* 先生用のクラスの行で4字以上（租税／教室）：2行にして、幅は fitText が合わせる */
+.tp-t tr.r-cls td .fit.k2 { display: inline-block; font-size: 7.5pt; line-height: 1.05; letter-spacing: -.04em; }
 </style>
 </head>
 <body>
@@ -2308,6 +2310,13 @@ ${text}`;
     const w = [...String(t || "")].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0);
     return w <= 2.2 ? "" : w <= 3 ? "s" : w <= 3.8 ? "xs" : "xxs";
   }
+  /** 先生用のクラスの行の1マス：3字までは縦に1字ずつ、4字からは2行（租税／教室）に分けて枠に収める（6字まで） */
+  function clsCell(t) {
+    const ch = [...String(t || "")];
+    if (ch.length <= 3) return tate(ch.join(""));
+    const x = ch.slice(0, 6), h = Math.ceil(x.length / 2);
+    return `<span class="fit k2">${esc(x.slice(0, h).join(""))}<br>${esc(x.slice(h).join(""))}</span>`;
+  }
   /** 先生用の行事欄：みんなの行事のあとに「先生のみ」の行事を色を変えて続ける */
   function evBoth(day) {
     const a = esc(day?.events || "").replace(/\n/g, "<br>"), b = esc(day?.tevents || "").replace(/\n/g, "<br>");
@@ -2430,7 +2439,7 @@ ${text}`;
           if (chg) nChg++;
           const mine = fg && !off && (fg[`${d}|${p}`]?.classes || []).includes(c.id);
           if (mine) nMine++;
-          r += `<td class="${p === 1 ? "sep" : ""} ${t.length > 2 ? "s3" : ""} ${off ? "nop" : ""} ${chg ? "chg" : ""} ${mine ? "mine" : ""}">${tate(t.slice(0, 3))}</td>`;
+          r += `<td class="${p === 1 ? "sep" : ""} ${t.length === 3 ? "s3" : ""} ${off ? "nop" : ""} ${chg ? "chg" : ""} ${mine ? "mine" : ""}">${clsCell(t)}</td>`;
         }
       }
       return r + "</tr>";
@@ -4117,7 +4126,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-08 20:58:04";
+  const BUILD = "2026-12-08 21:48:16";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
