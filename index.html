@@ -260,6 +260,7 @@ table.sum tr.total td { background: var(--surface); }
 td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
 .absoff-m { font-style: normal; font-size: 10px; background: #f59e0b; color: #fff; border-radius: 3px; padding: 0 3px; margin-left: 2px; }
 .legend i.absoff-m { width: auto; height: auto; border: 0; vertical-align: 0; }
+.tdays label { margin-right: 2px; font-size: 13px; white-space: nowrap; }
 
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
@@ -506,6 +507,15 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     return best ? best.teachers.slice() : [];
   }
 
+  /**
+   * その日に来ている担当の先生（担当表から、来る曜日の決まった先生を外す）。
+   * 先生の days は来る曜日の文字（例 "金"）。無ければ毎日。ALT のように決まった曜日だけ来る先生のため（2026-12-08）
+   */
+  function assignOn(db, cls, sub, date) {
+    const dw = dowOf(date), tm = Object.fromEntries((db.masters.teachers || []).map((t) => [t.id, t]));
+    return assignOf(db, cls, sub, date).filter((id) => !tm[id]?.days || tm[id].days.includes(dw));
+  }
+
   function emptyDB(year) {
     return { meta: { year: year || new Date().getFullYear(), schema: 1, rev: 0 },
       masters: { classes: [], teachers: [], subjects: [], assign: [], stdHours: {}, weekLabels: {} },
@@ -572,7 +582,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
   }
 
   const api = { offDay, offPeriod,  SUB_ALIAS, subjectOf, parseSlotInput, DOW, COUNT_SUBS, SPECIAL_SUBS, slotKey, parseKey, toDate, fmt, addDays, dowOf, mondayOf, monthEnd, today,
-    datesOfWeek, weekList, classIds, classById, teacherName, assignOf, emptyDB, validateDB, teacherLook, TEACHER_COLORS, classLook, CLASS_COLORS, wl };
+    datesOfWeek, weekList, classIds, classById, teacherName, assignOf, assignOn, emptyDB, validateDB, teacherLook, TEACHER_COLORS, classLook, CLASS_COLORS, wl };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JK = Object.assign(root.JK || {}, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -678,7 +688,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
   function teachersOf(db, date, cls, p) {
     const s = db.slots[M.slotKey(date, cls, p)];
     if (!s || !s.sub) return [];
-    return Array.isArray(s.tch) ? s.tch.slice() : M.assignOf(db, cls, s.sub, date);   // 形がおかしいときは担当表に戻す
+    return Array.isArray(s.tch) ? s.tch.slice() : M.assignOn(db, cls, s.sub, date);   // 形がおかしいときは担当表に戻す（来ない曜日の先生は外す）
   }
 
   /**
@@ -965,10 +975,10 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
     for (const cls of classes) {
       const key = M.slotKey(date, cls, p), cur = db.slots[key];
       if (!cur || !cur.sub) continue;
-      const now = cur.tch ? cur.tch.slice() : M.assignOf(db, cls, cur.sub, date);
+      const now = cur.tch ? cur.tch.slice() : M.assignOn(db, cls, cur.sub, date);
       if (!now.includes(from)) continue;
       const next = [...new Set(now.map((t) => (t === from ? to : t)).filter(Boolean))].sort();
-      const exp = M.assignOf(db, cls, cur.sub, date).slice().sort();
+      const exp = M.assignOn(db, cls, cur.sub, date).slice().sort();
       const after = Object.assign({}, cur);
       if (JSON.stringify(next) === JSON.stringify(exp)) delete after.tch; else after.tch = next;
       changes.push({ key, after });
@@ -980,7 +990,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
   function setTeachers(db, key, tch, opt) {
     const cur = db.slots[key]; if (!cur) throw new Error("空のコマには先生を付けられません");
     const after = Object.assign({}, cur);
-    const exp = M.assignOf(db, M.parseKey(key).cls, cur.sub, M.parseKey(key).date).sort();
+    const exp = M.assignOn(db, M.parseKey(key).cls, cur.sub, M.parseKey(key).date).sort();
     if (!tch || JSON.stringify(tch.slice().sort()) === JSON.stringify(exp)) delete after.tch; else after.tch = tch.slice().sort();
     return applyBatch(db, Object.assign({ type: "teacher", changes: [{ key, after }] }, opt));
   }
@@ -1444,7 +1454,7 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
       }
       for (const [cp, set] of Object.entries(teach)) {
         const [c, p] = cp.split("|"); const key = M.slotKey(date, c, +p); const s = out.slots[key];
-        const got = [...set].sort(), exp = M.assignOf(db, c, s.sub, date).sort();
+        const got = [...set].sort(), exp = M.assignOn(db, c, s.sub, date).sort();
         if (JSON.stringify(got) !== JSON.stringify(exp)) s.tch = got;
       }
     }
@@ -2088,6 +2098,7 @@ ${text}`;
       if (!t.name || !t.name.trim()) err.push("名前の空いている先生がいます");
       if (tids.has(t.id)) err.push(`先生の番号が重なっています：${t.id}`);
       if (tnames.has(t.name)) err.push(`同じ名前の先生が2人います：${t.name}（「山田花」「山田一」のように分けてください）`);
+      if (t.days != null && !(typeof t.days === "string" && /^[月火水木金]+$/.test(t.days))) err.push(`${t.name} 先生の来る曜日を1つ以上選んでください`);
       tids.add(t.id); tnames.add(t.name);
     }
     const cids = new Set(m.classes.map((c) => c.id));
@@ -3902,11 +3913,12 @@ ${text}`;
       <span class="grow"></span><input id="ms-reason" placeholder="理由（例：4月の人事）" size="18"><button class="btn primary" id="ms-save" ${dirty ? "" : "disabled"}>設定を保存</button><button class="btn" id="ms-undo" ${dirty ? "" : "disabled"}>やめる</button></div>`;
     // 先生
     h += `<div class="card"><b>先生</b> <span class="note">並び・組（太線で区切る）・帯の色は先生用の印刷と週の表に出ます。台帳で使われている先生は消せません。</span>
-      <table class="sum mt"><tr><th></th><th>名前</th><th>組</th><th>色</th><th></th></tr>`;
+      <table class="sum mt"><tr><th></th><th>名前</th><th>組</th><th>色</th><th title="ALT のように決まった曜日だけ来る先生は、来る曜日だけに印を付けます。来ない曜日の授業には担当表から付きません（コマの「先生を変える」で手で付けられます）">来る曜日</th><th></th></tr>`;
     D.teachers.forEach((t, i) => {
       h += `<tr><td><button class="btn mini" data-tup="${i}" ${i ? "" : "disabled"}>↑</button><button class="btn mini" data-tdn="${i}" ${i < D.teachers.length - 1 ? "" : "disabled"}>↓</button></td>
         <td><input data-tf="name" data-i="${i}" value="${esc(t.name)}" size="8"></td><td><input type="number" min="1" max="9" data-tf="group" data-i="${i}" value="${t.group ?? ""}" style="width:3.5em"></td>
         <td><input type="color" data-tf="color" data-i="${i}" value="${esc(t.color || J.TEACHER_COLORS[i % J.TEACHER_COLORS.length])}"></td>
+        <td class="tdays">${"月火水木金".split("").map((d) => `<label><input type="checkbox" data-tday="${d}" data-i="${i}" ${!t.days || t.days.includes(d) ? "checked" : ""}>${d}</label>`).join("")}</td>
         <td>${usedT.has(t.id) ? `<span class="note">使用中</span>` : `<button class="btn mini" data-tdel="${i}">消す</button>`}</td></tr>`;
     });
     h += `</table><button class="btn" id="ms-tadd">先生を足す</button></div>`;
@@ -3962,6 +3974,12 @@ ${text}`;
       catch (e) { alert(e.message); }
     };
     sec.querySelectorAll("[data-tf]").forEach((el) => el.onchange = () => { const t = D.teachers[+el.dataset.i], f = el.dataset.tf; t[f] = f === "group" ? (el.value ? +el.value : null) : el.value.trim(); re(); });
+    // 来る曜日：全部に印なら毎日（days を持たない）
+    sec.querySelectorAll("[data-tday]").forEach((el) => el.onchange = () => {
+      const t = D.teachers[+el.dataset.i], days = [...sec.querySelectorAll(`[data-tday][data-i="${el.dataset.i}"]:checked`)].map((x) => x.dataset.tday).join("");
+      if (days.length === 5) delete t.days; else t.days = days;
+      re();
+    });
     sec.querySelectorAll("[data-tup],[data-tdn]").forEach((b) => b.onclick = () => { const i = +(b.dataset.tup ?? b.dataset.tdn), j = b.dataset.tup != null ? i - 1 : i + 1; [D.teachers[i], D.teachers[j]] = [D.teachers[j], D.teachers[i]]; D.teachers.forEach((t, k) => (t.order = k + 1)); re(); });
     sec.querySelectorAll("[data-tdel]").forEach((b) => b.onclick = () => { const t = D.teachers[+b.dataset.tdel]; if (!confirm(`${t.name} 先生を消しますか？（担当表からも外れます）`)) return; D.teachers.splice(+b.dataset.tdel, 1); D.assign.forEach((a) => (a.teachers = a.teachers.filter((x) => x !== t.id))); re(); });
     $("#ms-tadd").onclick = () => {
@@ -4132,7 +4150,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-08 22:04:01";
+  const BUILD = "2026-12-08 22:13:10";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
