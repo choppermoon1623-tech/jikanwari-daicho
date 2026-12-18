@@ -262,6 +262,96 @@ td.absoff { box-shadow: inset 0 0 0 2px #f59e0b; }
 .legend i.absoff-m { width: auto; height: auto; border: 0; vertical-align: 0; }
 .tdays label { margin-right: 2px; font-size: 13px; white-space: nowrap; }
 
+
+/* 週の移動・作成・確認を区別し、表のスクロール中も見出しを残す */
+@media screen {
+  .top .ng-t { color: #ffdf9b; }
+  #tab-master .mbar { top:var(--top-height,50px); }
+  .wk-wrap, #wk-sums { scroll-margin-top: calc(var(--top-height,70px) + 10px); }
+  .wk-nav { gap: 6px; }
+  .wk-nav .grow, .wk-tools .grow, .pub-bar .grow { min-width: 0; }
+  #wk-sel { font-weight: 700; color: var(--chalk); border-color: #859d93; }
+  .wk-new-group { display: flex; align-items: center; gap: 6px; max-width: 100%; margin-left: auto; }
+  #wk-new-sel { min-width: 0; color: var(--sub); }
+  #wk-new { flex: none; }
+  #wk-reset { margin-left: auto; color: #982d2d; border-color: #debebe; background: #fffafa; }
+  #wk-reset:hover { background: #ffeceb; }
+  #wk-wish { background: #fff4cf; border-color: #d8b250; color: #734000; }
+  #wk-seisei { background: #dfefe7; border-color: #97b8aa; color: var(--chalk); font-weight: bold; }
+  .warnbox ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(340px,100%),1fr)); gap: 4px; }
+  .warnbox [data-find] { width: 100%; font: inherit; padding: 6px 8px; background: #fffaf1; border: 1px solid #eed3a7; border-radius: 4px; color: #743c0e; text-align: left; cursor: pointer; }
+  .warnbox [data-find]:hover { background: white; text-decoration: underline; }
+  table.wk td.located { outline: 3px solid #1544cf !important; outline-offset: -3px; }
+  .wk-wrap { max-height: max(300px, calc(100dvh - 108px)); scroll-padding-left: 70px; }
+  table.wk thead { position: sticky; top: 0; z-index: 3; background: white; box-shadow: 0 1px 0 #919e96; }
+  table.wk tr.tch td { font-size: 11px; height: 33px; }
+  table.wk .ev { font-size: 11px; }
+  table.wk tr.tch td.tpick:hover { outline: 2px solid var(--chalk); outline-offset: -2px; }
+  table.wk td.pick:hover { color: #152d24 !important; }
+  #wk-sums .sum tr > :first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+  .edit { max-height: 43dvh; overflow: auto; }
+  .toast { z-index: 12; }
+  .edit .grow { min-width: min(260px,100%); }
+  .edit .grow input { min-width: 0; }
+  .edit :is(input,select,textarea), #tab-week .bar > * { max-width: 100%; }
+  .edit .bar { row-gap: 5px; }
+}
+@media screen and (max-width: 1050px) {
+  .top { flex-wrap: wrap; gap: 0 12px; padding: 0 10px; }
+  #tabs { order: 3; flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-top: 3px; }
+  #tabs button { flex: none; }
+  .wk-new-group { margin-left: 0; }
+  .wk-wrap { max-height: max(240px,calc(100dvh - 140px)); }
+}
+@media screen and (max-width: 760px) {
+  main { padding: 10px 8px 24px; }
+  .status { max-width: 100%; overflow-wrap: anywhere; }
+  #wk-sel { order: -1; width: 100%; }
+  .wk-nav { gap: 5px; }
+  .wk-new-group { width: 100%; padding-top: 6px; border-top: 1px solid var(--line); }
+  .wk-new-group select { flex: 1; }
+  .wk-tools .note { overflow-wrap: anywhere; }
+  #tab-week .steps button { text-align: left; white-space: normal; }
+  #tab-week .help-pop { position: fixed; top: 25%; left: 4%; width: 92%; min-width: 0; max-height: 60dvh; overflow: auto; }
+  .edit { padding: 7px; }
+  .edit .bar label { min-width: 0; max-width: 100%; }
+  .edit .bar label.grow { flex: 1 0 100%; flex-wrap: wrap; }
+  .edit .grow textarea { flex-basis: 100%; }
+  .edit .grow #ed-reason { flex: 1 0 48%; }
+  .edit .keymap { padding-block: 2px; }
+  .edit .keymap .note { font-size: 11px; }
+  .edit .keymap .kchip { font-size:12px; padding:3px; }
+  .edit .keymap .kchip.ro { display:none; }
+  .edit .bar:has(#ed-type) .note { display:none; }
+  .grid2 { grid-template-columns: minmax(0,1fr); }
+  .grid2 > .card, #tab-master .card:not(.mbar), #tab-report .card { min-width:0; overflow-x:auto; }
+  .seg { max-width:100%; margin-right:0; overflow-x:auto; }
+  .seg table.sum th { white-space:nowrap; }
+  #tab-master .mbar { top:var(--top-height,80px); }
+  #tab-master .mbar .grow { min-width:0; }
+  #tab-master .mbar .note { overflow-wrap:anywhere; }
+  #tab-summary .sum tr > :first-child { position:sticky; left:0; background:var(--surface); white-space:nowrap; }
+  #wk-sums .sum tr > :first-child { white-space:nowrap; }
+  .edit .bar:has(#ed-type) input { font-size: 14px; }
+  .edit .bar:has(#ed-type) label { font-size: 13px; }
+  .edit .bar:has(#ed-type) { margin-bottom: 5px; }
+  .edit .bar input, .edit .bar select { padding: 5px; }
+  .wk-nav #wk-totals { margin-left:auto; }
+  .wk-nav button { font-size: 12px; padding: 8px 5px; }
+  .wk-nav .help { order: 2; }
+  .wk-nav .wk-new-group { order: 3; }
+  .wk-nav #wk-sel { font-size: 13px; }
+  #tabs { scrollbar-width: thin; }
+  .wk-tools .note { font-size:11px; }
+  .bar > :is(input,select,button,label), .card input, .bar label select { max-width:100%; }
+  #im-mon, #wi-mon { max-width:calc(100% - 2em); }
+  #print-root { overflow-x:auto; padding:3px; }
+  #print-root .page { flex:none; }
+  #tab-print .bar { overflow-wrap:anywhere; }
+  .bar > label.grow input { min-width:0; }
+  .card { overflow-wrap:anywhere; }
+}
+
 /* 印刷物（A4縦・余白8mm）。画面ではプレビューとして縮小表示 */
 @page { size: A4 portrait; margin: 8mm; }
 .page { width: 194mm; height: 280mm; background: #fff; color: #000; overflow: hidden; position: relative;
@@ -2740,6 +2830,8 @@ ${text}`;
 
   const subCls = (s) => ({ 技家: "c-gk", 技術: "c-gi", 家庭: "c-ka" }[s] || "");
   /* ---------- 週の表 ---------- */
+  // 週をまたいで別の週の編集欄を表示しない。選択とスクロールは画面内だけの状態。
+  let shownWeek = null;
   function renderWeek() {
     const sec = $("#tab-week"); if (needDB(sec)) return;
     const list = J.weekList(DB);
@@ -2750,6 +2842,17 @@ ${text}`;
     }
     if (!state.week || !list.includes(state.week)) state.week = currentWeek();
     const mon = state.week, idx = list.indexOf(mon);
+    const sameWeek = shownWeek === mon;
+    const oldWrap = $(".wk-wrap", sec);
+    const left = sameWeek && oldWrap ? oldWrap.scrollLeft : 0;
+    const top = sameWeek && oldWrap ? oldWrap.scrollTop : 0;
+    const nextWeekChoice = sameWeek ? $("#wk-new-sel", sec)?.value : "";
+    const stepsOpen = sameWeek ? $(".steps", sec)?.open : undefined;
+    const warningsOpen = sameWeek && $(".warnbox", sec)?.open;
+    if (!sameWeek) {
+      state.sel = []; state.selT = null; state.selDay = null;
+      shownWeek = mon;
+    }
     const dates = J.datesOfWeek(DB, mon);
     const classes = DB.masters.classes, teachers = DB.masters.teachers;
     const grid = J.teacherGrid(DB, mon);
@@ -2757,13 +2860,14 @@ ${text}`;
     const selSet = new Set(state.sel);
 
     const owner = role() === "owner";
-    let h = `<div class="bar">
+    let h = `<div class="bar wk-nav">
       <button data-w="${esc(list[idx - 1] || "")}" ${idx <= 0 ? "disabled" : ""}>◀ 前の週</button>
-      <select id="wk-sel">${list.map((m) => `<option value="${esc(m)}" ${m === mon ? "selected" : ""}>${esc(weekTitle(m))}</option>`).join("")}</select>
+      <select id="wk-sel" aria-label="表示する週">${list.map((m) => `<option value="${esc(m)}" ${m === mon ? "selected" : ""}>${esc(weekTitle(m))}</option>`).join("")}</select>
       <button data-w="${esc(list[idx + 1] || "")}" ${idx >= list.length - 1 ? "disabled" : ""}>次の週 ▶</button>
       <button data-w="${currentWeek()}">今週</button>
       <details class="help"><summary>？ 使い方</summary><div class="help-pop">コマを押して、キーか教科を打って <kbd>Enter</kbd>（右へ進みます）。同じクラスの2コマを押すと入れ替え（振替）。キーの対応はコマを選ぶと出ます。先生の欄・行事の行も押すと直せます。まちがえたら「履歴」から取り消せます。</div></details>
-      ${owner ? `<span class="grow"></span>${newWeekPicker()}` : ""}</div>`;
+      <button id="wk-totals">週計・累計 ↓</button>
+      ${owner ? newWeekPicker() : ""}</div>`;
     if (owner) {
       const fz = DB.absences?.[`${mon}|fuzai`];
       const openW = J.wishesOf(DB, mon).filter((w) => w.status === "未").length;
@@ -2772,14 +2876,14 @@ ${text}`;
         ${openW ? `<button class="btn" id="wk-wish">未対応の希望 ${openW}件</button>` : ""}
         <button class="btn" id="wk-bes" title="授業のある時間ごとに、空いている先生（1〜3学年団）から1人ずつ別室対応を入れます。空きの多い先生ほど多め、同じ日に2回は避けます。すでに入っている時間はそのまま">別室対応を自動で入れる</button>
         <button class="btn" id="wk-seisei" title="この週を自動で組むアプリで開きます（台帳から自動で読みます）">自動で組む ↗</button>
-        ${wakabaBar(mon)}<span class="grow"></span><button class="btn" id="wk-reset" title="コマ・先生の予定・不在・希望を消して、作り直せるようにします">この週をまっさらにする</button></div>`;
+        ${wakabaBar(mon)}<button class="btn" id="wk-reset" title="コマ・先生の予定・不在・希望を消して、作り直せるようにします">この週をまっさらにする</button></div>`;
       h += weekSteps(mon);
       h += pubBar(mon);
     }
     if (!owner) h += wakabaBar(mon);
     const warns = weekWarnings(mon, grid);
-    if (warns.length) h += `<details class="card warnbox"><summary><b>確かめてほしいところ ${warns.length}件</b>（同じ時間に2か所にいる先生・不在なのに授業がある先生・先生のいない授業）</summary><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
-    h += `<div class="wk-wrap"><table class="wk"><thead><tr><th class="rowh">第${DB.weeks[mon]?.no ?? ""}週</th>`;
+    if (warns.length) h += `<details class="card warnbox"><summary><b>確かめてほしいところ ${warns.length}件</b>　<span class="note">項目を押すと該当のコマを表示します</span></summary><ul>${warns.map((w, i) => `<li><button data-find="${i}">${esc(w.label)}</button></li>`).join("")}</ul></details>`;
+    h += `<div class="wk-wrap" role="region" aria-label="週の時間割"><table class="wk"><thead><tr><th class="rowh">第${DB.weeks[mon]?.no ?? ""}週</th>`;
     for (const d of dates) h += `<th class="dayh sep ${owner ? "dpick" : ""} ${state.selDay === d ? "sel" : ""}" colspan="6" data-day="${d}" title="${owner ? "押すと行事・休み・学級閉鎖を直せます" : ""}">${md(d)}（${J.dowOf(d)}）</th>`;
     h += `</tr><tr><th class="rowh" title="${owner ? "行事の欄を押すと打ち込めます" : ""}">行事${owner ? " ✎" : ""}</th>`;
     for (const d of dates) h += `<td class="ev sep ${owner ? "evpick" : ""} ${state.selDay === d && state.dayField !== "tev" ? "sel" : ""}" colspan="6" data-day="${d}" data-f="ev" title="${owner ? "押すと行事を打ち込めます" : ""}">${esc(DB.days[d]?.events || "").replace(/\n/g, "<br>") || (owner ? '<span class="ev-empty">＋ 行事</span>' : "")}</td>`;
@@ -2847,7 +2951,7 @@ ${text}`;
 
     const last = dates[dates.length - 1], base = J.firstBaseDB(DB, mon), split = J.weekParts(DB, mon).length > 1;
     const subs = [...J.COUNT_SUBS, "行事", "総時数"].flatMap((s) => (s === "技家" ? ["技家", "技術", "家庭"] : [s]));   // 技家は技術・家庭に分けても見せる
-    h += `<div class="card"><b>週計・累計</b> <span class="note">（累計は ${md(last)} まで${split ? "。月をまたぐ週なので週計は月ごと" : ""}${base ? "。黄色は最初に配った時間割からの増減" : ""}）</span><div style="overflow-x:auto"><table class="sum"><tr><th class="l">クラス</th>${subs.map((s) => `<th colspan="2" class="${subCls(s)}">${s}</th>`).join("")}</tr><tr><th></th>${subs.map((s) => `<th class="${subCls(s)}">週</th><th class="${subCls(s)}">累</th>`).join("")}</tr>`;
+    h += `<div class="card" id="wk-sums"><b>週計・累計</b> <button class="btn mini" id="wk-back">週の表 ↑</button> <span class="note">（累計は ${md(last)} まで${split ? "。月をまたぐ週なので週計は月ごと" : ""}${base ? "。黄色は最初に配った時間割からの増減" : ""}）</span><div style="overflow-x:auto"><table class="sum"><tr><th class="l">クラス</th>${subs.map((s) => `<th colspan="2" class="${subCls(s)}">${s}</th>`).join("")}</tr><tr><th></th>${subs.map((s) => `<th class="${subCls(s)}">週</th><th class="${subCls(s)}">累</th>`).join("")}</tr>`;
     for (const c of classes) {
       const rows = J.weekSumRows(DB, c.id, mon, base);
       rows.forEach((row, i) => {
@@ -2859,6 +2963,25 @@ ${text}`;
     h += editPanel();
     sec.innerHTML = h;
 
+    const wrap = $(".wk-wrap", sec);
+    const steps = $(".steps", sec);
+    const newWeek = $("#wk-new-sel", sec);
+    if (newWeek && [...newWeek.options].some(o => o.value === nextWeekChoice)) newWeek.value = nextWeekChoice;
+    if (steps && stepsOpen !== undefined) steps.open = stepsOpen;
+    if (warningsOpen && $(".warnbox", sec)) $(".warnbox", sec).open = true;
+    wrap.scrollLeft = left; wrap.scrollTop = top;
+    $("#wk-totals").onclick = () => $("#wk-sums").scrollIntoView({ block: "start" });
+    $("#wk-back").onclick = () => wrap.scrollIntoView({ block: "start" });
+    sec.querySelectorAll("[data-find]").forEach((btn) => btn.onclick = () => {
+      const w = warns[+btn.dataset.find];
+      const cell = [...wrap.querySelectorAll(w.slot ? "[data-k]" : "[data-t]")].find((td) => td.dataset[w.slot ? "k" : "t"] === w.key);
+      if (!cell) return;
+      // 警告の確認では編集を開始せず、入力途中の欄も作り直さない。
+      wrap.querySelector(".located")?.classList.remove("located");
+      cell.classList.add("located");
+      cell.scrollIntoView({ block: "center", inline: "center" });
+      setTimeout(() => cell.classList.remove("located"), 4000);
+    });
     sec.querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { if (b.dataset.w) { state.week = b.dataset.w; state.sel = []; renderWeek(); } });
     $("#wk-sel").onchange = (e) => { state.week = e.target.value; state.sel = []; renderWeek(); };
     sec.querySelectorAll("td.pick").forEach((td) => td.onclick = () => pick(td.dataset.k));
@@ -2871,6 +2994,20 @@ ${text}`;
     sec.querySelectorAll("th.ppick").forEach((th) => th.onclick = () => togglePeriod(th.dataset.d, +th.dataset.p));
     sec.querySelectorAll("th.dpick").forEach((th) => th.onclick = () => { state.dayField = "ev"; state.sel = []; state.selT = null; state.selDay = state.selDay === th.dataset.day ? null : th.dataset.day; renderWeek(); });
     bindEditPanel();
+    const edit = $(".edit", sec);
+    const selected = $("td.sel", wrap) || $("th.sel", wrap);
+    const head = $("thead", wrap).offsetHeight;
+    wrap.style.scrollPaddingTop = head + "px";
+    if (edit && selected) {
+      wrap.style.scrollPaddingBottom = Math.min(edit.offsetHeight, wrap.clientHeight / 3) + "px";
+      const box = selected.getBoundingClientRect();
+      const bounds = wrap.getBoundingClientRect();
+      if (box.left < bounds.left + $(".rowh", wrap).offsetWidth || box.right > bounds.right ||
+          box.top < Math.max($(".top").offsetHeight, bounds.top) + (selected.closest("tbody") ? head : 0) ||
+          box.bottom > Math.min(edit.getBoundingClientRect().top, bounds.bottom)) {
+        selected.scrollIntoView({ block: "center", inline: "center" });
+      }
+    }
     bindWakabaBar(mon);
     bindPubBar(mon);
     if ($("#wk-fuzai")) $("#wk-fuzai").onclick = () => readFuzai(mon);
@@ -2964,7 +3101,7 @@ ${text}`;
       ["print", "印刷して配り、「完成版として見せる」（配布した版として控える）", (w.pubRev || 0) > 0],
     ];
     if ((w.pubRev || 0) > 0 || w.status === "final") return "";   // 配り終えた週には出さない
-    return `<details class="card steps" open><summary><b>この週の作り方</b> <span class="note">上から順に。まちがえたら「この週をまっさらにする」でやり直せます</span></summary><ol>${st.map(([k, t, ok]) =>
+    return `<details class="card steps" open><summary><b>この週の作り方</b> <span class="note">上から順に進めます。個別の修正は「履歴」から取り消せます</span></summary><ol>${st.map(([k, t, ok]) =>
       `<li class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${k ? `<button class="btn mini" data-step="${k}">${esc(t)}</button>` : esc(t)}</li>`).join("")}</ol></details>`;
   }
   /** これからの週（台帳にまだ無いもの）。Excel の週の名前があればそれ、無ければ同じ形で作る */
@@ -2981,7 +3118,7 @@ ${text}`;
   }
   function newWeekPicker() {
     const ws = upcomingWeeks();
-    return ws.length ? `<select id="wk-new-sel">${ws.map((w) => `<option value="${w.m}">${esc(`${w.no ? `第${w.no}週　` : ""}${J.wl(w.label)}`)}</option>`).join("")}</select><button class="btn" id="wk-new">新しい週を作る</button>` : "";
+    return ws.length ? `<span class="wk-new-group"><select id="wk-new-sel" aria-label="新しく作る週">${ws.map((w) => `<option value="${w.m}">${esc(`${w.no ? `第${w.no}週　` : ""}${J.wl(w.label)}`)}</option>`).join("")}</select><button class="btn" id="wk-new">新しい週を作る</button></span>` : "";
   }
   function bindNewWeek() {
     if (!$("#wk-new")) return;
@@ -3217,12 +3354,12 @@ ${text}`;
     for (const t of DB.masters.teachers) for (const [k, c] of Object.entries(grid[t.id] || {})) {
       if (!c.conflict) continue;
       const [d, p] = k.split("|");
-      out.push(`${md(d)}（${J.dowOf(d)}）${p}限 ${t.name}：${[shortClasses(c.classes), c.duty?.label, c.absent ? (c.absent === "chat" ? "希望で空ける" : "不在") : ""].filter(Boolean).join(" と ")}`);
+      out.push({ key: `${d}|${p}|${t.id}`, label: `${md(d)}（${J.dowOf(d)}）${p}限 ${t.name}：${[shortClasses(c.classes), c.duty?.label, c.absent ? (c.absent === "chat" ? "希望で空ける" : "不在") : ""].filter(Boolean).join(" と ")}` });
     }
     for (const d of J.datesOfWeek(DB, mon)) for (const c of DB.masters.classes) for (let p = 1; p <= 6; p++) {
       const s = DB.slots[J.slotKey(d, c.id, p)];
       if (s && s.sub && !J.offDay(DB, d, c.id) && !J.offPeriod(DB, d, p) && !["行事", "学活", "総合", "道徳"].includes(s.sub) && !J.teachersOf(DB, d, c.id, p).length)
-        out.push(`${md(d)}（${J.dowOf(d)}）${p}限 ${c.name} ${s.sub}：担当の先生がいません`);
+        out.push({ key: J.slotKey(d, c.id, p), slot: true, label: `${md(d)}（${J.dowOf(d)}）${p}限 ${c.name} ${s.sub}：担当の先生がいません` });
     }
     return out;
   }
@@ -3353,7 +3490,7 @@ ${text}`;
   }
   function bindEditPanel() {
     const clear = $("#ed-clear"); if (!clear) return;
-    clear.onclick = () => { state.sel = []; renderWeek(); };
+    clear.onclick = () => { state.sel = []; state.selT = null; state.selDay = null; renderWeek(); };
     const run = (fn) => {
       const reason = $("#ed-reason").value.trim();
       if (reason) state.reason = { week: state.week, text: reason };
@@ -3490,6 +3627,7 @@ ${text}`;
   function weekKeys(e) {
     if (tab !== "week") return;
     if (e.key === "Escape") { state.sel = []; state.selT = null; state.selDay = null; renderWeek(); return; }
+    if (e.target.closest?.("button, summary, a")) return;
     if (state.selT && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches?.("input, textarea, select")) { teacherKeys(e); return; }
     if (e.target.matches?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey || state.sel.length !== 1) return;
     classKeys(e);
@@ -4138,19 +4276,27 @@ ${text}`;
   /* ---------- タブ ---------- */
   const RENDER = { week: renderWeek, wish: renderWish, master: renderMaster, print: renderPrint, history: renderHistory, import: renderImport, summary: renderSummary, report: renderReport, data: renderData };
   let tab = "week";
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--top-height", $(".top").offsetHeight + "px");
+  }).observe($(".top"));
   function renderAll() { setStatus(); RENDER[tab](); }
   document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
+    const switching = tab !== b.dataset.tab;
     tab = b.dataset.tab; state.remoteNew = false;
     document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
     document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("on", s.id === "tab-" + tab));
     RENDER[tab]();
+    if (switching) {
+      window.scrollTo(0, 0);
+      b.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   });
   /* ---------- 使い方の吹き出し：Esc と外側を押したら閉じる ---------- */
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll("details.help[open]").forEach((d) => d.removeAttribute("open")); }, true);
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-08 22:13:10";
+  const BUILD = "2026-12-19 00:27:39";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
