@@ -2552,7 +2552,8 @@ ${text}`;
       return r + "</tr>";
     };
     for (const c of normal) h += classRow(c);
-    h += `<tr class="r-gap"><th></th><td colspan="${dates.length * 6}"></td></tr>`;
+    // 祝日のマスは区切り行も貫いているので、祝日の日の分は出さない（出すと表が1日分右へ広がる）
+    h += `<tr class="r-gap"><th></th>${dates.map((d) => (db.days[d]?.holiday ? "" : `<td colspan="6"></td>`)).join("")}</tr>`;
     for (const c of special) h += classRow(c);
     teachers.forEach((t, ti) => {
       const lk = J.teacherLook(db, db.masters.teachers.indexOf(t));
@@ -4296,7 +4297,7 @@ ${text}`;
   document.addEventListener("click", (e) => { document.querySelectorAll("details.help[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); }); });
 
   /* ---------- 新しい版の知らせ ---------- */
-  const BUILD = "2026-12-19 00:27:39";
+  const BUILD = "2026-12-23 23:07:53";
   let newShown = false;
   async function checkVersion() {
     if (newShown || !/^https?:$/.test(location.protocol)) return;
